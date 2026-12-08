@@ -1,0 +1,458 @@
+{
+ "grounded": [
+  {
+   "uid": "jifu:0200266",
+   "label": "wrong",
+   "reason": "EUC一般機能"
+  },
+  {
+   "uid": "kenshin:0400045",
+   "label": "wrong",
+   "reason": "検索UI"
+  },
+  {
+   "uid": "zeimu:0160020",
+   "label": "wrong",
+   "reason": "メモ機能"
+  },
+  {
+   "uid": "seiho:0210805",
+   "label": "related",
+   "reason": "返還免除の隣接手続"
+  },
+  {
+   "uid": "kokuho:0242391",
+   "label": "wrong",
+   "reason": "申請者登録で根拠不特定"
+  },
+  {
+   "uid": "koseki:0030392",
+   "label": "wrong",
+   "reason": "マニュアル"
+  },
+  {
+   "uid": "fuhyo:0040230",
+   "label": "wrong",
+   "reason": "帳票書式"
+  },
+  {
+   "uid": "nenkin:0260382",
+   "label": "related",
+   "reason": "住基情報提供の隣接条文"
+  },
+  {
+   "uid": "shogai:0220241",
+   "label": "wrong",
+   "reason": "本籍取得と無関係"
+  },
+  {
+   "uid": "senkyo:0080014",
+   "label": "wrong",
+   "reason": "削除条文"
+  },
+  {
+   "uid": "seiho:0211324",
+   "label": "wrong",
+   "reason": "就労自立給付金と無関係"
+  },
+  {
+   "uid": "kaigo:0230586",
+   "label": "correct",
+   "reason": "負担割合証の交付規定"
+  },
+  {
+   "uid": "koseki:0030397",
+   "label": "wrong",
+   "reason": "汎用印刷機能"
+  },
+  {
+   "uid": "jinkou:0380267",
+   "label": "wrong",
+   "reason": "出生届規定で離婚票"
+  },
+  {
+   "uid": "shogai:0221156",
+   "label": "wrong",
+   "reason": "公表制度と無関係"
+  },
+  {
+   "uid": "zeimu:0130005",
+   "label": "wrong",
+   "reason": "受付拠点と無関係"
+  },
+  {
+   "uid": "koseki:0030590",
+   "label": "related",
+   "reason": "振り仮名変更の隣接"
+  },
+  {
+   "uid": "senkyo:0070112",
+   "label": "related",
+   "reason": "投票関連の隣接条文"
+  },
+  {
+   "uid": "seiho:0210588",
+   "label": "wrong",
+   "reason": "未受領一覧と無関係"
+  },
+  {
+   "uid": "seiho:0211169",
+   "label": "wrong",
+   "reason": "宛名番号付番と無関係"
+  },
+  {
+   "uid": "fuhyo:0040181",
+   "label": "wrong",
+   "reason": "バッチ起動機能"
+  },
+  {
+   "uid": "zeimu:0100126",
+   "label": "wrong",
+   "reason": "質問検査権と無関係"
+  },
+  {
+   "uid": "senkyo:0060007",
+   "label": "related",
+   "reason": "住民異動の元データ根拠"
+  },
+  {
+   "uid": "kaigo:0230936",
+   "label": "wrong",
+   "reason": "通知先の条文が別"
+  },
+  {
+   "uid": "seiho:0211055",
+   "label": "wrong",
+   "reason": "徴収金規定で仮締め"
+  },
+  {
+   "uid": "koseki:0030191",
+   "label": "wrong",
+   "reason": "画面操作"
+  },
+  {
+   "uid": "nenkin:0260129",
+   "label": "correct",
+   "reason": "資格喪失届出の規定"
+  },
+  {
+   "uid": "kaigo:0230051",
+   "label": "wrong",
+   "reason": "エラー表示機能"
+  },
+  {
+   "uid": "zeimu:0140484",
+   "label": "wrong",
+   "reason": "帳簿保存規定と無関係"
+  },
+  {
+   "uid": "kenshin:0400236",
+   "label": "wrong",
+   "reason": "受診券番号は別条文"
+  },
+  {
+   "uid": "zeimu:0120266",
+   "label": "wrong",
+   "reason": "検索キー機能"
+  },
+  {
+   "uid": "kokuho:0241367",
+   "label": "wrong",
+   "reason": "連合会帳簿と無関係"
+  },
+  {
+   "uid": "kokuho:0242484",
+   "label": "wrong",
+   "reason": "特別徴収読替と無関係"
+  },
+  {
+   "uid": "kaigo:0230278",
+   "label": "wrong",
+   "reason": "番号引継ぎは別条文"
+  },
+  {
+   "uid": "kenshin:0400273",
+   "label": "related",
+   "reason": "特定健診関連の隣接"
+  },
+  {
+   "uid": "koseki:0030241",
+   "label": "wrong",
+   "reason": "附票除票と無関係"
+  },
+  {
+   "uid": "kaigo:0231200",
+   "label": "wrong",
+   "reason": "事業者届出と無関係"
+  },
+  {
+   "uid": "kaigo:0230154",
+   "label": "wrong",
+   "reason": "地域支援事業情報と無関係"
+  },
+  {
+   "uid": "seiho:0211680",
+   "label": "wrong",
+   "reason": "履歴管理は汎用機能"
+  },
+  {
+   "uid": "koseki:0030345",
+   "label": "related",
+   "reason": "選管通知の隣接条文"
+  }
+ ],
+ "about": [
+  {
+   "fid": "zeimu:b31b1789cd@2.1",
+   "uid": "zeimu:0160011",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "common_func:f4670295db@1.3",
+   "uid": "common_func:0300009",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "common_func:9aeb25b984@1.3",
+   "uid": "common_func:0300010",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:7ce87f9337@4.0",
+   "uid": "zeimu:0100683",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:0f337e709f@5.0",
+   "uid": "zeimu:0130198",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:0ba4a8e18f@1.0",
+   "uid": "zeimu:0130173",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "common_func:c44642ec2a@1.3",
+   "uid": "common_func:0360014",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:6e92425603@4.0",
+   "uid": "zeimu:0160106",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "zeimu:96eb31f887@2.0",
+   "uid": "zeimu:0140309",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "common_func:9310fcf800@1.3",
+   "uid": "common_func:0360009",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:6b9811a09c@2.0",
+   "uid": "zeimu:0160113",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:3213866bc5@4.1",
+   "uid": "zeimu:0160011",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "common_func:ac2c6910a7@1.3",
+   "uid": "common_func:0370043",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "common_func:a6e194a40f@1.3",
+   "uid": "common_func:0370012",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "common_func:4143b8344f@1.3",
+   "uid": "common_func:0340010",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:12792b46dc@2.0",
+   "uid": "zeimu:0160008",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "zeimu:8f23d24bd5@6.0",
+   "uid": "zeimu:0130053",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "zeimu:1c4df14370@5.1",
+   "uid": "zeimu:0140413",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:5f46f0c461@4.0",
+   "uid": "zeimu:0120243",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:b124ea8754@5.1",
+   "uid": "zeimu:0128026",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "zeimu:65a26f235f@5.1",
+   "uid": "zeimu:0108034",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:1fa4f79124@4.1",
+   "uid": "zeimu:0160129",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:197e550a47@4.0",
+   "uid": "zeimu:0150289",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:7ce87f9337@3.0",
+   "uid": "zeimu:0140413",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:36ce77d645@2.0",
+   "uid": "zeimu:0100683",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:42735c2ce2@2.1",
+   "uid": "zeimu:0110082",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "common_func:16d6f0d7cb@1.3",
+   "uid": "common_func:0310001",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "zeimu:245d788a83@4.0",
+   "uid": "zeimu:0160084",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:fe97793ed4@6.0",
+   "uid": "zeimu:0160106",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:245d788a83@4.1",
+   "uid": "zeimu:0120261",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:a9794c2d35@5.1",
+   "uid": "zeimu:0160127",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "zeimu:aa61c8ef11@3.0",
+   "uid": "zeimu:0128026",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "common_func:79b0788998@1.3",
+   "uid": "common_func:0370012",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:99107c9d51@6.0",
+   "uid": "zeimu:0160058",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:b124ea8754@5.0",
+   "uid": "zeimu:0128026",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  },
+  {
+   "fid": "zeimu:c9d59a1015@1.0",
+   "uid": "zeimu:0120353",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:197e550a47@4.1",
+   "uid": "zeimu:0150289",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:245d788a83@1.0",
+   "uid": "zeimu:0120353",
+   "label": "wrong",
+   "reason": "FAQ内容と無関係"
+  },
+  {
+   "fid": "zeimu:6b9811a09c@6.0",
+   "uid": "zeimu:0160113",
+   "label": "related",
+   "reason": "同機能領域だが別要件"
+  },
+  {
+   "fid": "zeimu:b531aaaf51@5.0",
+   "uid": "zeimu:0150307",
+   "label": "correct",
+   "reason": "FAQ内容と要件が一致"
+  }
+ ],
+ "summary": {
+  "grounded": {
+   "correct": 2,
+   "related": 7,
+   "wrong": 31
+  },
+  "about": {
+   "correct": 11,
+   "related": 15,
+   "wrong": 14
+  }
+ }
+}

@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>標準化とデータ整理</title>
+<meta name="claude:search" content="自治体システム標準化の標準仕様書・FAQ・データ要件と連携要件をグラフDBに入れて 13 のユースケースで検証した報告書。答えられたかどうかを分けたのは検索の手法ではなく、資料にデータが構造として書かれていたかどうかだった、という結論と、見つかったデータ整理の課題、グラフDBの役割、整理の優先順位を並べた。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@600;800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: 関係者向けの報告書。結論を先に、根拠は数字で
+   IDEA 新聞の図解面。見出しが発見で、その下に「分かれ目」を見せる図
+   PICTURE 13 のユースケースを「データが書かれていたか」で左右に分けた判定図。左は全部使える、右は全部使えない
+   COLOUR 淡いピンクの地、墨、ティール＝使える、灰＝条件付き、クラレット＝使えない
+   TYPE Libre Franklin 800 + Noto Sans JP
+   LAYOUT 見出しと結論、その下に左右の判定図。続いて課題の表、グラフDBの 3 つの役割、デジタル庁への提言、付録のユースケース。スマホは 1 列 */
+:root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff6f3,#261c18);--ink:light-dark(#1a1817,#f4e9e4);--mute:light-dark(#5e5350,#b9aaa4);--rule:light-dark(#e9bcb0,#4a3a34);--g:light-dark(#0d7680,#3fb5bf);--c:light-dark(#990f3d,#f06a92);--q:light-dark(#8a7a74,#9d8b84)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Libre Franklin","Noto Sans JP",sans-serif;font-weight:800;line-height:1.2;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,4.4vw,52px);font-weight:900;max-width:16em}h2{font-size:clamp(22px,2.4vw,30px);margin-bottom:14px}h3{font-size:18px}
+p{margin:0 0 10px;max-width:70ch}.lede{font-size:18px;margin:16px 0 8px;max-width:62ch}.small{font-size:14px;color:var(--mute)}
+.nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:15px}.nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid var(--g);padding:8px 0}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px);margin-top:26px}
+.side{border-top:4px solid var(--g);padding-top:10px}.side.no{border-color:var(--c)}
+.side h3{display:flex;align-items:baseline;gap:12px;font-size:18px}.side h3 b{font:900 clamp(34px,4vw,46px)/1 "Libre Franklin";color:var(--g)}.side.no h3 b{color:var(--c)}
+.chip{display:block;text-decoration:none;color:var(--ink);background:var(--card);border-left:6px solid var(--q);padding:8px 10px;margin-bottom:8px}
+.chip span{display:block;font-size:15px;line-height:1.45}.chip small{display:block;font-size:13px;color:var(--mute)}.chip>b{display:block;font-size:13px}.cid{color:var(--mute);font-family:"Libre Franklin"}
+.chip.ok{border-color:var(--g)}.chip.ok>b{color:var(--g)}.chip.ng{border-color:var(--c)}.chip.ng>b{color:var(--c)}.chip.mid>b{color:var(--mute)}
+.alt{background:var(--card)}.alt .uc,.t2 .uc,.t4 .uc{background:var(--bg)}.t2,.t4{background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{font-size:13px;color:var(--mute);border-bottom:1px solid var(--ink)}tbody th{font-weight:700}.nw{white-space:nowrap}
+.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,32px)}.role{border-top:3px solid var(--g);padding-top:10px}.role p{font-size:15px}
+.recs{padding-left:1.3em;margin:0}.recs li{margin-bottom:10px;max-width:80ch}
+.uc{background:var(--card);padding:18px 20px 14px;margin-bottom:22px;border-top:3px solid var(--ink)}
+.uc header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:10px}
+.uc .id{font:800 14px "Libre Franklin";color:var(--mute)}.uc h3{font-size:19px;flex:1 1 16em}.th{font-size:22px;margin-bottom:14px}
+.v{font-size:13px;font-weight:700;padding:2px 10px;color:#fff;white-space:nowrap}.v.ok{background:var(--g)}.v.mid{background:var(--q)}.v.ng{background:var(--c)}
+dl{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 16px;margin:0 0 12px}dt{font-size:14px;color:var(--mute);font-weight:700}dd{margin:0;max-width:72ch}dd.path{font-size:14px}
+table.res th{font-weight:400;width:38%}td.m{width:22%;vertical-align:middle}
+.bar{display:block;height:10px;background:color-mix(in srgb,var(--q) 25%,transparent)}.bar i{display:block;height:100%;background:var(--g)}
+.mini td,.mini th{font-size:14px;padding:4px 8px}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ex{font-size:14px;margin:10px 0 0;padding-left:10px;border-left:2px solid var(--rule);max-width:none}
+details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);font-weight:700;padding:6px 0}.spot{margin:6px 0;padding-left:1.2em}
+.lesson{margin:14px 0 0;padding:10px 12px;background:color-mix(in srgb,var(--g) 12%,transparent);max-width:none}.lesson::before{content:"分かったこと　";font-weight:700}
+.scroll{overflow-x:auto}html{scroll-padding-top:12px}
+@media(max-width:900px){.roles{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){dl{grid-template-columns:minmax(0,1fr)}table.res th{width:auto}td.m{display:none}table{font-size:14px}.nw{white-space:normal}
+.gaps thead{display:none}.gaps tr{display:grid;padding:8px 0;border-bottom:1px solid var(--rule)}.gaps th,.gaps td{border:0;padding:2px 0}.gaps td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}}
+</style></head><body>
+
+<header class="band"><div class="wrap">
+<h1>標準化に本当に必要なのは、データ整理だった</h1>
+<p class="lede">標準仕様書 21 本の機能要件・FAQ・業務間連携をグラフDBに入れ、4 つの課題に 13 のユースケースを置いて確かめた。答えられたかどうかを分けたのは、検索の手法ではなく、要るデータが資料に構造として書かれていたかどうかだった。書かれていた 8 件はグラフですべて答えられ、書かれていなかった 5 件は、どの手法でも使える答えにならなかった。</p>
+<nav class="nav"><a href="#gaps">データ整理の課題</a><a href="#roles">グラフDBの役割</a><a href="#recs">デジタル庁への提言</a><a href="#topic1">ユースケースの記録</a><a href="#caveats">注意点</a></nav>
+<div class="split"><div class="side yes"><h3><b>8/8</b>データが資料に構造として書かれていた</h3><p class="small">表の列・行として書かれていて、グラフの関係にそのまま移せたもの</p><a class="chip ok" href="#u1c"><span><b class="cid">U1C</b> 根拠条文が書かれていない要件はどれだけあるか</span><small>要るデータ: 要件本文中の条文番号（有無を数える）</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u2c"><span><b class="cid">U2C</b> この法律を改正すると、どの標準化対象事務に及ぶか</span><small>要るデータ: 政令の号と根拠法律の対応</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u3b"><span><b class="cid">U3B</b> 新しい版で、どの FAQ が増えたか</span><small>要るデータ: FAQ の版と質問</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u3c"><span><b class="cid">U3C</b> 新しい版で、どの要件が修正されたか</span><small>要るデータ: 版ごとの改定種別</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4a"><span><b class="cid">U4A</b> この業務の仕様を変えたら、どこと調整が要るか</span><small>要るデータ: 業務間の連携一覧</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4b"><span><b class="cid">U4B</b> 連携仕様が、消えた要件を参照していないか</span><small>要るデータ: 連携の関連箇所（機能ID）と要件の版</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4c"><span><b class="cid">U4C</b> 連携は必須なのに、機能は任意になっていないか</span><small>要るデータ: 連携の実装類型と要件の実装区分</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4d"><span><b class="cid">U4D</b> データ項目の定義や連携の記載が、業務間でそろっているか</span><small>要るデータ: 業務ごとの連携とデータ項目の定義</small><b>点検リストとして使える</b></a></div><div class="side no"><h3><b>0/5</b>書かれておらず、推定で補った</h3><p class="small">類似度による推定や文字列の一致で、関係を作るしかなかったもの</p><a class="chip mid" href="#u1a"><span><b class="cid">U1A</b> 条文が改正されたら、どの要件を見直すか</span><small>要るデータ: 要件ごとの根拠条文</small><b>候補出しには使える</b></a><a class="chip ng" href="#u1b"><span><b class="cid">U1B</b> この要件の根拠条文はどれか</span><small>要るデータ: 要件ごとの根拠条文</small><b>単独では使えない</b></a><a class="chip mid" href="#u2a"><span><b class="cid">U2A</b> 戸籍法改正（氏名の振り仮名）で、どの仕様書の改定が要るか</span><small>要るデータ: 「振り仮名」という概念と、それを扱う要件・項目の対応</small><b>法令だけでは足りない</b></a><a class="chip mid" href="#u2b"><span><b class="cid">U2B</b> 住民基本台帳法施行令改正（旧氏の記載）で、どの仕様書の改定が要るか</span><small>要るデータ: 「旧氏」という概念と、それを扱う要件・項目の対応</small><b>法令だけでは足りない</b></a><a class="chip ng" href="#u3a"><span><b class="cid">U3A</b> 仕様書が改定されたとき、どの FAQ を見直すか</span><small>要るデータ: FAQ が対象とする要件</small><b>今の方法では使えない</b></a></div></div>
+<div class="nav" style="margin-top:6px"><span class="small">色: ティール＝そのまま使える、灰＝条件付き、赤＝使えない。項目を押すと記録へ移る。</span></div>
+</div></header>
+
+<section class="band alt" id="gaps"><div class="wrap">
+<h2>見つかったデータ整理の課題</h2>
+<p>検証の途中で、答えを妨げたのは資料の側の事情だった。多くは、資料をグラフに入れて照会して初めて数えられたもの。</p>
+<div class="scroll"><table class="gaps"><thead><tr><th>課題</th><th>実態（今回の資料で数えた）</th><th>効いたユースケース</th><th>整理の方向</th></tr></thead><tbody><tr><th scope="row">要件に根拠条文が書かれていない</th><td>最新版の要件 16,208 件のうち、法令名まで特定できる条文番号を書いたものは 257 件（1.6%）。「法第X条」「同法」のように法令名を確定できない書き方も 527 件ある</td><td class="nw">U1A・U1B・U2A・U2B</td><td>要件ごとに根拠条文（法令と条）を列で持つ</td></tr><tr><th scope="row">FAQ が対象の要件を書いていない</th><td>FAQ 757 件のうち、自分の仕様書の機能IDを書いたものは 10 件</td><td class="nw">U3A</td><td>FAQ ごとに対象の機能ID（または帳票・項目）を付ける</td></tr><tr><th scope="row">機能IDが版で大きく入れ替わる</th><td>全版に出てくるIDが最新版の要件数の 国民年金 2.1 倍、特定健診 1.8 倍、後期高齢 1.3 倍。振り直しか、削除と追加かを資料から区別できず、同じ要件を版をまたいで追えない</td><td class="nw">U3C・U3A</td><td>IDを不変にするか、版ごとの新旧対応表を付ける</td></tr><tr><th scope="row">様式が機械で読みにくい</th><td>全角の見出し（税務 第6.0版の「機能ＩＤ」）で指定都市向けの要件 120 件を読み落とした。ほかに先頭のゼロが落ちたID（国民年金・後期高齢・国保）、1 セルに複数のID、見え消し版の混在</td><td class="nw">U4B</td><td>1 セル 1 値・半角の見出しにそろえ、CSV や JSON も一緒に配る</td></tr><tr><th scope="row">同じ項目の定義が業務でそろっていない</th><td>2 業務以上に出てくる項目名 3,055 件のうち 433 件で型・桁数が違う（生年月日が DATE/10・X/8・X/7 など）</td><td class="nw">U4D・U2A・U2B</td><td>業務をまたぐ共通の項目辞書（概念ID）を作り、各業務の項目を結ぶ</td></tr><tr><th scope="row">連携の記載が片側だけ・参照切れ・区分の食い違い</th><td>片側にしか書かれていない連携 130 件、最新版に無い機能IDの参照 4 件、◎ の連携と任意の機能 62 件</td><td class="nw">U4B・U4C・U4D</td><td>版を出す前に、業務をまたぐ整合チェックを回す</td></tr><tr><th scope="row">仕様書の版とデータ要件の版の対応が書かれていない</th><td>仕様書（例: 住民記録 第6.1版）とデータ要件・連携要件（住民基本台帳 第4.2版）は別の版番号で改定され、どの組み合わせが対応するかが無い</td><td class="nw">U4A〜U4D</td><td>版の対応表を公開する</td></tr></tbody></table></div>
+</div></section>
+
+<section class="band" id="roles"><div class="wrap">
+<h2>グラフDBの役割は「答える道具」より「整理を進める道具」</h2>
+<p>推定に頼った 5 件では、グラフで候補の法令を絞っても根拠条文の推定 1 位は抜き取り 40 件中 2 件しか妥当でなく、FAQ の見直しは大きく変わった 19 件のうち 1 件しか当たらなかった。無いデータは、グラフでも作れない。一方で、グラフは次の 3 つの役割を果たした。</p>
+<div class="roles"><div class="role"><h3>整理されたデータなら、即答する</h3><p>連携・版・政令の号のように表として書かれていたものは、Cypher 1 本で漏れなく出た。住基の仕様を変えたら調整が要る 24 業務（RAG は 0 業務）、住基法が及ぶ政令の 4 号（RAG は 2 号）。MDエージェントも多くは正解したが、句点の違いや 1 セルに並んだIDで漏れた。</p><p class="small">根拠: U4A・U2C・U3B・U3C</p></div><div class="role"><h3>整理の不足を見つける点検器になる</h3><p>この報告の「データ整理の課題」の数字は、ほとんどがグラフへの照会で出したもの。条文番号の記載率 1.6%、参照切れ 4 件、区分の食い違い 62 件、型・桁数の割れ 433 件。版が出るたびに回せば、整理の進み具合を測れる。</p><p class="small">根拠: U1C・U4B・U4C・U4D</p></div><div class="role"><h3>整理の受け皿と設計図になる</h3><p>グラフのスキーマは「何を整理すればよいか」をそのまま示す。根拠条文の列があれば要件 → 条文の関係に直結し、U1A・U1B は推定なしで即答になる。FAQ に機能IDがあれば U3A は照会 1 本になる。共通の項目辞書があれば、改正 → 概念 → 項目 → 業務 → 仕様書と一本でたどれる。</p><p class="small">根拠: U1A・U1B・U2A・U2B・U3A</p></div></div>
+</div></section>
+
+<section class="band alt" id="recs"><div class="wrap">
+<h2>デジタル庁への提言</h2>
+<p>標準仕様書の本体は各府省が作るが、共通の様式とルール（管理方針・横並び調整方針）、データ要件・連携要件、共通機能はデジタル庁が担う。今回見つかった課題の多くは、この共通の部分で手当てできる。すぐできるものから並べる。</p>
+<ol class="recs">
+<li><b>横並び調整の工程に、公開前の整合チェックを組み込む。</b>データ要件・連携要件と各府省の機能要件を、版を公開する前に機械的に突き合わせる。参照切れ（4 件）、◎ の連携と任意の機能の食い違い（62 件）、片側だけの連携（130 件）は、今ある資料のままグラフへの照会で見つかった。指摘は原本での確認を経て各府省に返す。</li>
+<li><b>機能要件一覧の共通様式に「根拠条文」の列を設け、各府省に記入を求める。</b>法令ID と条で書けば、条文改正からの逆引き（U1A）が推定なしで即答になる。今は条文番号を書いた要件が 1.6% で、明示引用だけだと見直すべき要件 34 件のうち 8 件しか拾えず、推定で補っても誤りが半分を超えた。</li>
+<li><b>機能IDの管理ルールを共通ルールとして定める。</b>版をまたいで ID を変えない。変えるときは新旧対応表を付ける。改定の追跡と、連携要件・FAQ からの参照の前提になる。</li>
+<li><b>データ要件・連携要件に、業務をまたぐ共通の項目辞書を加える。</b>基本データリストはすでにあるので、「旧氏」「振り仮名」のような概念に ID を振り、各業務の項目と機能要件を結ぶ。制度改正の影響は法令の参照より項目を伝って広がった（旧氏は項目の経路を足して初めて正解 5 本すべてを拾え、振り仮名は 9 本のうち 3 本どまり）。同じ項目名で型・桁数が割れている 433 件の整理もここで進む。</li>
+<li><b>FAQ の様式に「対象の機能ID」の欄を設ける。</b>まずデジタル庁が出す共通機能・データ要件の FAQ から始め、各府省の FAQ にも広げる。今は自分の仕様書の機能IDを書いた FAQ が 757 件中 10 件で、仕様書の改定のたびに見直す FAQ を絞り込めない。</li>
+<li><b>機械で読める形での公開を共通ルールにする。</b>1 セル 1 値、半角の見出し、仕様書とデータ要件・連携要件の版の対応表。Excel と一緒に CSV や JSON を配る。今回、全角の見出しひとつで 120 件の要件を読み落とした。</li>
+</ol>
+</div></section>
+
+<section class="band"><div class="wrap"><h2>付録: ユースケースの記録</h2><p>各ユースケースは、場面 → グラフでたどる道 → グラフの答え → 確かめ方（正解の作り方）→ 他の方式との比較、の順に書いた。結果は「正解 N 件のうち M 件」で示す。</p></div></section>
+<section class="band t1" id="topic1"><div class="wrap"><h3 class="th">課題 1: 機能要件と根拠法令の関係</h3><article class="uc" id="u1a">
+<header><span class="id">U1A</span><h3>条文が改正されたら、どの要件を見直すか</h3><span class="v mid">候補出しには使える</span></header>
+<dl>
+<dt>場面</dt><dd>住民票の記載事項を定める住民基本台帳法第7条が改正された。標準仕様書の担当者として、最新版の機能要件のうち見直しが要るものを洗い出したい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">条文 ← CITES_ARTICLE（要件に書かれた条文番号）← 要件、と 条文 ← GROUNDED_IN（推定の根拠条文、上位 3 位以内）← 要件</dd>
+<dt>グラフの答え</dt><dd>明示的に第7条を引用する要件 8 件と、推定で第7条が根拠とされた要件 66 件。</dd>
+<dt>確かめ方</dt><dd>各方式が出した候補をすべて集め（85 件）、明示引用 8 件はそのまま正解、残りは Sonnet が条文と要件を読んで判定した。正解は 34 件（住民記録、選挙人名簿管理）。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ（明示引用のみ）</th><td class="m"><span class="bar"><i style="width:24%"></i></span></td><td>正解 34 件のうち <b>8</b> 件</td></tr><tr><th scope="row">グラフ（明示＋推定）</th><td class="m"><span class="bar"><i style="width:91%"></i></span></td><td>正解 34 件のうち <b>31</b> 件、誤り 43 件</td></tr><tr><th scope="row">全文検索（要件 上位20件）</th><td class="m"><span class="bar"><i style="width:29%"></i></span></td><td>正解 34 件のうち <b>10</b> 件、誤り 10 件</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:24%"></i></span></td><td>正解 34 件のうち <b>8</b> 件</td></tr></tbody></table></div>
+
+<p class="lesson">明示引用だけだと正解 34 件のうち 8 件しか拾えない（MDエージェントも条文番号の grep で同じ 8 件）。推定を足すと 31 件まで拾えるが、出した 74 件のうち 43 件は誤りか近いが別の要件なので、人が確認する候補リストとして使う。条文単位の逆引きは、法令の側から影響を洗い出す入口として使える。</p>
+</article><article class="uc" id="u1b">
+<header><span class="id">U1B</span><h3>この要件の根拠条文はどれか</h3><span class="v ng">単独では使えない</span></header>
+<dl>
+<dt>場面</dt><dd>ベンダーや自治体から「この機能要件はどの条文に基づくのか」と問われた。要件に条文番号が書かれていない。</dd>
+<dt>グラフでたどる道</dt><dd class="path">要件 → 仕様書 → 標準化対象事務 → 根拠法令（＋主たる法令の施行令・施行規則）で候補の法令を絞り、その条文から要件に近いものを検索する</dd>
+<dt>グラフの答え</dt><dd>上位 5 件に正解の条文が入る割合 0.49（全法令から探す場合 0.42）。候補の法令に正解の法令が入る割合 0.96。</dd>
+<dt>確かめ方</dt><dd>条文番号が書かれている要件 275 件について、番号を隠して探させ、書かれていた条文（363 本）を正解とした。さらに番号の無い要件に付けた推定 1 位を 40 件抜き取り、Sonnet が判定した。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">全文検索（全法令）</th><td class="m"><span class="bar"><i style="width:34%"></i></span></td><td>上位5件に正解が入る 34%（1位が正解 20%）</td></tr><tr><th scope="row">ベクトル（全法令）</th><td class="m"><span class="bar"><i style="width:37%"></i></span></td><td>上位5件に正解が入る 37%（1位が正解 16%）</td></tr><tr><th scope="row">ハイブリッド（全法令）</th><td class="m"><span class="bar"><i style="width:42%"></i></span></td><td>上位5件に正解が入る 42%（1位が正解 26%）</td></tr><tr><th scope="row">グラフで絞ったベクトル</th><td class="m"><span class="bar"><i style="width:45%"></i></span></td><td>上位5件に正解が入る 45%（1位が正解 22%）</td></tr><tr><th scope="row">グラフで絞ったハイブリッド</th><td class="m"><span class="bar"><i style="width:50%"></i></span></td><td>上位5件に正解が入る 50%（1位が正解 27%）</td></tr></tbody></table></div>
+<p class="ex"><b>当たった例</b>「1 管理項目 / 1.1 住民データ / 1.1.5 除票」法第15条の3で規定する除票の記載事項及び統合記載欄に誤記があることが判明した場合、留意事項(1.1.14のC類型)に誤記である旨及び誤記修…<br>書かれていた条文: 住民基本台帳法 第十五条の三 （除票の記載事項）／推定の上位: 住民基本台帳法 第十五条の三 （除票の記載事項）、住民基本台帳法施行令 第三十条の四 （住民票コードに係る住民票の記載の修正）、住民基本台帳法 第二十一条の二 （戸籍の附票の除票の記載事項）</p><p class="ex"><b>外れた例</b>「1 管理項目 / 1.1 住民データ / 1.1.18 振り仮名・フリガナ」日本人氏名の振り仮名及び日本人氏名の振り仮名公証フラグ(当該振り仮名が法第7条の記載事項として住民票に 記載されているかどうかを示すフラグ)…<br>書かれていた条文: 住民基本台帳法 第七条 （住民票の記載事項）／推定の上位: 住民基本台帳法施行令 第三十条の十四 （氏に変更があつた者の旧氏及び旧氏の振り仮名の住民票への記載等）、住民基本台帳法施行規則 第四十四条 （旧氏等記載者に関する読替え）、住民基本台帳法施行規則 第四十六条 （外国人住民に係る住民票に通称が記載されている場合の読替え）</p><p class="ex"><b>推定の抜き取り判定（40 件）</b> 妥当 2・近いが別 7・誤り 31</p>
+<p class="lesson">条文番号のある要件では上位 5 件に半分入るが、番号の無い要件の推定 1 位は 40 件中 2 件しか妥当でない。番号の無い要件の多くは、EUC・印刷・検索など根拠条文を持たない機能だった。</p>
+</article><article class="uc" id="u1c">
+<header><span class="id">U1C</span><h3>根拠条文が書かれていない要件はどれだけあるか</h3><span class="v ok">グラフで即答できる</span></header>
+<dl>
+<dt>場面</dt><dd>法令改正のたびに要件を確認する体制を作りたい。まず、要件から根拠条文をどれだけ機械的に引けるかを知りたい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">仕様書 ← 要件（最新版）→ CITES_ARTICLE の有無を数える</dd>
+<dt>グラフの答え</dt><dd>最新版の要件 16,208 件のうち、法令名まで特定できる条文番号を書いた要件は 257 件（1.6%）。最も多い選挙でも 9.1%、5 本の仕様書は 0 件。</dd>
+<dt>確かめ方</dt><dd>集計なので正解との照合は不要。ただし「法第X条」「同法」のように法令名を確定できない書き方（527 件）は数えていない。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody></tbody></table></div>
+<details><summary>仕様書ごとの内訳</summary><div class="scroll"><table class="mini"><thead><tr><th>仕様書</th><th class="n">要件数</th><th class="n">引用あり</th><th class="n">割合</th></tr></thead><tbody><tr><td>選挙人名簿管理</td><td class="n">704</td><td class="n">64</td><td class="n">9.1%</td></tr><tr><td>住民記録</td><td class="n">530</td><td class="n">39</td><td class="n">7.4%</td></tr><tr><td>戸籍附票</td><td class="n">265</td><td class="n">18</td><td class="n">6.8%</td></tr><tr><td>国民年金</td><td class="n">419</td><td class="n">15</td><td class="n">3.6%</td></tr><tr><td>戸籍情報</td><td class="n">639</td><td class="n">10</td><td class="n">1.6%</td></tr><tr><td>生活保護</td><td class="n">1,871</td><td class="n">28</td><td class="n">1.5%</td></tr><tr><td>障害者福祉</td><td class="n">1,442</td><td class="n">21</td><td class="n">1.5%</td></tr><tr><td>児童扶養手当</td><td class="n">504</td><td class="n">7</td><td class="n">1.4%</td></tr><tr><td>介護保険</td><td class="n">1,431</td><td class="n">14</td><td class="n">1.0%</td></tr><tr><td>税務</td><td class="n">2,643</td><td class="n">24</td><td class="n">0.9%</td></tr><tr><td>児童手当</td><td class="n">406</td><td class="n">2</td><td class="n">0.5%</td></tr><tr><td>印鑑登録</td><td class="n">259</td><td class="n">1</td><td class="n">0.4%</td></tr><tr><td>国民健康保険</td><td class="n">2,706</td><td class="n">12</td><td class="n">0.4%</td></tr><tr><td>健康管理</td><td class="n">589</td><td class="n">2</td><td class="n">0.3%</td></tr><tr><td>後期高齢支援</td><td class="n">445</td><td class="n">0</td><td class="n">0.0%</td></tr><tr><td>子ども・子育て支援</td><td class="n">679</td><td class="n">0</td><td class="n">0.0%</td></tr><tr><td>人口動態調査事務</td><td class="n">313</td><td class="n">0</td><td class="n">0.0%</td></tr><tr><td>火葬等許可事務</td><td class="n">75</td><td class="n">0</td><td class="n">0.0%</td></tr><tr><td>特定健診等</td><td class="n">288</td><td class="n">0</td><td class="n">0.0%</td></tr></tbody></table></div></details>
+<p class="lesson">要件から根拠条文を引ける仕組みは、今の仕様書の書き方ではほとんど成り立たない。課題 1 を進めるには、仕様書側に根拠条文の列が要る。</p>
+</article></div></section><section class="band t2" id="topic2"><div class="wrap"><h3 class="th">課題 2: 制度改正が複数の事務に及ぼす影響</h3><article class="uc" id="u2a">
+<header><span class="id">U2A</span><h3>戸籍法改正（氏名の振り仮名）で、どの仕様書の改定が要るか</h3><span class="v mid">法令だけでは足りない</span></header>
+<dl>
+<dt>場面</dt><dd>戸籍法改正が公布された。各府省の仕様書担当として、「振り仮名」の扱いを変える必要がある仕様書を改正の時点で洗い出したい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">法令 ← 事務（根拠法令）← 仕様書 / 法令の条文 ← 明示引用・推定根拠 ← 要件 → 仕様書 / 起点の業務 → 連携（項目名に概念語）→ 受け取る業務 → 仕様書</dd>
+<dt>グラフの答え</dt><dd>法令の経路で 5 本（戸籍附票、人口動態調査事務、住民記録、火葬等許可事務、戸籍情報）、データ連携の経路で 3 本、合わせて 5 本。参考: 戸籍（003）が振り仮名を含む項目を渡している業務は 3 業務（戸籍の附票、人口動態調査、火葬等許可）。</dd>
+<dt>確かめ方</dt><dd>後の版で、「振り仮名」を含む機能要件が追加・修正・削除された仕様書を正解とした（9 本: 戸籍附票、印鑑登録、児童扶養手当、住民記録、介護保険、戸籍情報、子ども・子育て支援、後期高齢支援、税務）。改正が原因だったかまでは確かめていない近似。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ: 法令の経路</th><td class="m"><span class="bar"><i style="width:33%"></i></span></td><td>正解 9 件のうち <b>3</b> 件、誤り 2 件</td></tr><tr><th scope="row">グラフ: データ連携の経路</th><td class="m"><span class="bar"><i style="width:11%"></i></span></td><td>正解 9 件のうち <b>1</b> 件、誤り 2 件</td></tr><tr><th scope="row">グラフ: 両方の和</th><td class="m"><span class="bar"><i style="width:33%"></i></span></td><td>正解 9 件のうち <b>3</b> 件、誤り 2 件</td></tr><tr><th scope="row">全文検索（要件 上位50件）</th><td class="m"><span class="bar"><i style="width:44%"></i></span></td><td>正解 9 件のうち <b>4</b> 件</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:33%"></i></span></td><td>正解 9 件のうち <b>3</b> 件</td></tr></tbody></table></div>
+
+<p class="lesson">振り仮名は法令の経路で戸籍・附票・住民記録を拾えたが、税・介護・子育てなど、住民情報を受け取って氏名を扱う仕様書を落とした。連携データに振り仮名の項目がまだ少なく、データ連携の経路も効かなかった。</p>
+</article><article class="uc" id="u2b">
+<header><span class="id">U2B</span><h3>住民基本台帳法施行令改正（旧氏の記載）で、どの仕様書の改定が要るか</h3><span class="v mid">法令だけでは足りない</span></header>
+<dl>
+<dt>場面</dt><dd>住民基本台帳法施行令改正が公布された。各府省の仕様書担当として、「旧氏」の扱いを変える必要がある仕様書を改正の時点で洗い出したい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">法令 ← 事務（根拠法令）← 仕様書 / 法令の条文 ← 明示引用・推定根拠 ← 要件 → 仕様書 / 起点の業務 → 連携（項目名に概念語）→ 受け取る業務 → 仕様書</dd>
+<dt>グラフの答え</dt><dd>法令の経路で 6 本（戸籍附票、人口動態調査事務、住民記録、火葬等許可事務、戸籍情報、選挙人名簿管理）、データ連携の経路で 11 本、合わせて 16 本。参考: 基本データリストに「旧氏」を含む項目を持つ業務は 12 業務（住民基本台帳、印鑑登録、選挙人名簿管理、地方税(共通)、学齢簿編製等、就学援助、障害者福祉、介護保険、国民健康保険、国民年金、統合収納管理、統合滞納管理）。</dd>
+<dt>確かめ方</dt><dd>後の版で、「旧氏」を含む機能要件が追加・修正・削除された仕様書を正解とした（5 本: 印鑑登録、住民記録、戸籍情報、国民年金、税務）。改正が原因だったかまでは確かめていない近似。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ: 法令の経路</th><td class="m"><span class="bar"><i style="width:40%"></i></span></td><td>正解 5 件のうち <b>2</b> 件、誤り 4 件</td></tr><tr><th scope="row">グラフ: データ連携の経路</th><td class="m"><span class="bar"><i style="width:60%"></i></span></td><td>正解 5 件のうち <b>3</b> 件、誤り 8 件</td></tr><tr><th scope="row">グラフ: 両方の和</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 5 件のうち <b>5</b> 件、誤り 11 件</td></tr><tr><th scope="row">全文検索（要件 上位50件）</th><td class="m"><span class="bar"><i style="width:20%"></i></span></td><td>正解 5 件のうち <b>1</b> 件、誤り 7 件</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:40%"></i></span></td><td>正解 5 件のうち <b>2</b> 件、誤り 1 件</td></tr></tbody></table></div>
+
+<p class="lesson">旧氏は、法令の経路では住民記録・戸籍しか拾えず、データ連携の経路（旧氏の項目を受け取る業務）で印鑑・税・年金を拾えた。ただし受け取るだけで改定が要らない仕様書まで拾うので、適合率は低い。</p>
+</article><article class="uc" id="u2c">
+<header><span class="id">U2C</span><h3>この法律を改正すると、どの標準化対象事務に及ぶか</h3><span class="v ok">グラフで即答できる</span></header>
+<dl>
+<dt>場面</dt><dd>住民基本台帳法の改正案を検討している。標準化対象事務のうち、どれが影響を受けうるかを事前に把握したい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">法令 ← BASED_ON ← 標準化対象事務（政令の号）← COVERS ← 仕様書</dd>
+<dt>グラフの答え</dt><dd>政令の 4 号（第3号、第4号、第6号、第8号）、仕様書 6 本（戸籍附票、人口動態調査事務、住民記録、火葬等許可事務、戸籍情報、選挙人名簿管理）。</dd>
+<dt>確かめ方</dt><dd>標準化対象事務を定める政令の XML から、各号が掲げる法律を読み取って正解とした。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 4 件のうち <b>4</b> 件</td></tr><tr><th scope="row">RAG（上位10行）</th><td class="m"><span class="bar"><i style="width:50%"></i></span></td><td>正解 4 件のうち <b>2</b> 件</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 4 件のうち <b>4</b> 件</td></tr></tbody></table></div>
+
+<p class="lesson">RAG は政令の表の行を半分しか拾えなかった。1 本の法律が 4 つの号にまたがるので、行を検索するだけでは「すべて」に届かない。</p>
+</article></div></section><section class="band t3" id="topic3"><div class="wrap"><h3 class="th">課題 3: 仕様書の改定と過去の FAQ の有効性</h3><article class="uc" id="u3a">
+<header><span class="id">U3A</span><h3>仕様書が改定されたとき、どの FAQ を見直すか</h3><span class="v ng">今の方法では使えない</span></header>
+<dl>
+<dt>場面</dt><dd>税務システム標準仕様書が第4.1版から第5.0版に改定された。FAQ はまだ第4.1版のまま。FAQ の担当として、見直しが要る FAQ を先に絞り込みたい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">FAQ → ABOUT（質問と回答に近い要件、類似度で付与）→ 要件 → IN_VERSION（第5.0版で追加・修正・削除されたか）</dd>
+<dt>グラフの答え</dt><dd>第4.1版の FAQ 44 件のうち、結びつけた要件（1 位）が第5.0版で変わったもの 2 件、上位 3 件まで広げると 2 件を要確認とした。</dd>
+<dt>確かめ方</dt><dd>第5.0版の FAQ で実際に削除されたか、回答の 15% 以上が書き換わったものを正解とした（19 件。うち削除 7 件）。ほかに 17 件は小さな修正（参照ページ番号の付け替えなど）で、正解に含めていない。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">全部見直す（比較の基準）</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 19 件のうち <b>19</b> 件、誤り 25 件</td></tr><tr><th scope="row">グラフ: 結んだ要件（1位）が変わった</th><td class="m"><span class="bar"><i style="width:5%"></i></span></td><td>正解 19 件のうち <b>1</b> 件、誤り 1 件</td></tr><tr><th scope="row">グラフ: 結んだ要件（上位3）が変わった</th><td class="m"><span class="bar"><i style="width:5%"></i></span></td><td>正解 19 件のうち <b>1</b> 件、誤り 1 件</td></tr><tr><th scope="row">MDエージェント（第5.0版の FAQ は見ずに予測）</th><td class="m"><span class="bar"><i style="width:5%"></i></span></td><td>正解 19 件のうち <b>1</b> 件、誤り 2 件</td></tr></tbody></table></div>
+<p class="ex"><b>推定の抜き取り判定（40 件）</b> 妥当 11・近いが別 15・誤り 14</p>
+<p class="lesson">第5.0版では 44 件中 19 件が大きく変わったが、グラフの目印はほとんど当たらなかった。FAQ と要件の結びつき（類似度）が 40 件中 11 件しか正しくない。FAQ の変更の多くは、結びつけた要件の改定とは別の理由（方針の整理、参照先の変更など）で起きているように見える。</p>
+</article><article class="uc" id="u3b">
+<header><span class="id">U3B</span><h3>新しい版で、どの FAQ が増えたか</h3><span class="v ok">グラフで即答できる</span></header>
+<dl>
+<dt>場面</dt><dd>税務の FAQ 第5.0版が公開された。前の版から何が増えたかを、自治体向けの説明資料にまとめたい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">FAQ（第5.0版）に、同じ質問の第4.1版の FAQ が無いもの（質問文を正規化して照合し、NEXT で版をつないである）</dd>
+<dt>グラフの答え</dt><dd>11 件。</dd>
+<dt>確かめ方</dt><dd>抽出した FAQ を、句読点と空白を除いた質問文で照合して正解とした。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 11 件のうち <b>11</b> 件</td></tr><tr><th scope="row">RAG（上位10行）</th><td class="m"><span class="bar"><i style="width:0%"></i></span></td><td>正解 11 件のうち <b>0</b> 件、誤り 1 件</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 11 件のうち <b>11</b> 件、誤り 1 件</td></tr></tbody></table></div>
+
+<p class="lesson">MDエージェントは、句点の有無だけが違う質問を新しい質問と数えた。RAG は 1 行ずつ取るので、前の版と比べられない。</p>
+</article><article class="uc" id="u3c">
+<header><span class="id">U3C</span><h3>新しい版で、どの要件が修正されたか</h3><span class="v ok">グラフで即答できる</span></header>
+<dl>
+<dt>場面</dt><dd>住民記録システム標準仕様書の第6.0版が出た。FAQ や手引きの見直しの前に、修正された要件の一覧がほしい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">要件 → IN_VERSION（第6.0版、改定種別「修正」）</dd>
+<dt>グラフの答え</dt><dd>23 件。</dd>
+<dt>確かめ方</dt><dd>機能要件 Excel の「改定種別」列から数えた。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 23 件のうち <b>23</b> 件</td></tr><tr><th scope="row">RAG（上位10行）</th><td class="m"><span class="bar"><i style="width:0%"></i></span></td><td>正解 23 件のうち 0 件（答えを出せず）</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 23 件のうち <b>23</b> 件</td></tr></tbody></table></div>
+
+<p class="lesson">版ごとの改定種別を関係に持たせてあるので一覧は一発で出る。ただし版で機能IDを振り直す仕様書（国民年金・税務など）では追跡が切れる。</p>
+</article></div></section><section class="band t4" id="topic4"><div class="wrap"><h3 class="th">課題 4: 仕様書間の依存と整合</h3><article class="uc" id="u4a">
+<header><span class="id">U4A</span><h3>この業務の仕様を変えたら、どこと調整が要るか</h3><span class="v ok">グラフで即答できる</span></header>
+<dl>
+<dt>場面</dt><dd>住民記録システム標準仕様書（住民基本台帳）の改定を検討している。データを受け取っている業務の担当と調整したい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">業務（住民基本台帳 001）→ SENDS → 連携 → TO → 受け取る業務、連携 → CARRIES → データ項目</dd>
+<dt>グラフの答え</dt><dd>24 業務（印鑑登録、戸籍の附票、選挙人名簿管理、期日前・不在者投票管理、個人住民税、地方税(共通)、学齢簿編製等、就学援助、健康管理、児童扶養手当、生活保護、障害者福祉、介護保険、国民健康保険、後期高齢者医療、国民年金、児童手当、子ども・子育て支援、申請管理、団体内統合宛名、統合収納管理、統合滞納管理、火葬等許可、特定健診等）。よく渡している項目は 操作者ID（67 連携）、操作時刻（67 連携）、削除フラグ（67 連携）、最新フラグ（67 連携）、操作年月日（67 連携）。</dd>
+<dt>確かめ方</dt><dd>データ要件・連携要件の連携一覧（提供側の O 行と受取側の I 行の両方）から数えた。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 24 件のうち <b>24</b> 件</td></tr><tr><th scope="row">RAG（上位10行）</th><td class="m"><span class="bar"><i style="width:0%"></i></span></td><td>正解 24 件のうち 0 件（答えを出せず）</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 24 件のうち <b>24</b> 件</td></tr></tbody></table></div>
+
+<p class="lesson">RAG は連携表の数行しか返さないので、24 業務を数えられない。MDエージェントは正解したが、業務ごとのファイルを順に読む必要がある。</p>
+</article><article class="uc" id="u4b">
+<header><span class="id">U4B</span><h3>連携仕様が、消えた要件を参照していないか</h3><span class="v ok">グラフで即答できる</span></header>
+<dl>
+<dt>場面</dt><dd>データ要件・連携要件の改定作業。各連携の「標準仕様書関連箇所」に書いた機能IDが、業務の標準仕様書の最新版にまだあるかを確かめたい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">連携 → 標準仕様書関連箇所の機能ID（1 セルに複数あれば分ける）→ 要件 → 最新版に残っているか</dd>
+<dt>グラフの答え</dt><dd>4 件。印鑑登録で機能IDが見つからない 1 件（0020004）、税務で最新版で削除済み 2 件（0120189, 0120302）、税務で機能IDが見つからない 1 件（0128306）。</dd>
+<dt>確かめ方</dt><dd>抽出 JSON から別のコードで数えた。さらに 5 件を、元の Excel（機能要件と連携要件）を開いて確かめた。この確認で、税務 第6.0版の指定都市向けの機能要件（120 件）を抽出し漏らしていたことが分かり、直してから数え直した（見出しの「機能ＩＤ」が全角で、要件一覧と判定されていなかった）。下の確認結果 1・3 の「refuted」は、修正前の指摘が誤りだったことを示す。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 4 件のうち <b>4</b> 件</td></tr><tr><th scope="row">RAG（上位10行）</th><td class="m"><span class="bar"><i style="width:0%"></i></span></td><td>正解 4 件のうち 0 件（答えを出せず）</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:50%"></i></span></td><td>正解 4 件のうち <b>2</b> 件、誤り 5 件</td></tr></tbody></table></div>
+<details><summary>元の Excel での確認</summary><ul class="spot"><li><b>誤り</b> zeimu 6.0 raw_specs/zeimu/439622_001095938.xlsx sheet 機能要件（指定都市）_個人住民税 row60: 0108035 present, 改定種別=訂正 (not 削除/欠番); also in 5.0 (8b9208_001026743.xlsx) and 5.1 (ed844f_001057315.xlsx, 新規追加/新規採番). Link 010o032 (Output, 実装</li><li><b>確認</b> zeimu 012固定資産税: main sheet 機能要件_固定資産税 has 0120302 in 3.0 (0c97c0_000898759.xlsx row219), 4.0 (ffb03f_000965135.xlsx row222), 4.1 (ff68bf_001001610.xlsx row222); 5.0 (d9f9c8_001026738), 5.1 (1b73f4_001057310), 6.0 (f590d1</li><li><b>誤り</b> zeimu 6.0 raw_specs/zeimu/cd3355_001095950.xlsx sheet 機能要件（指定都市）_滞納管理 row22: 0158011 present (4.1.1 国税連携システムとの連携); also 5.0 (6447b5_001026750.xlsx) and 5.1 (0289b1_001057320.xlsx). Link 015i005 exists in 015 第11.0版 Input</li><li><b>確認</b> inkan func_req 3.2 (e8d183/83b304/e03d54) and 3.3 (47c62e/c1475f/f94b2d) .xlsx: 0020004 absent from 機能・帳票要件一覧 and 項目詳細一覧; only in 改定履歴シート row8 as 削除 (令和8年4月1日). Only 3.2/3.3 downloaded. Link 002i005 in 002 第2.5版 Input sh</li><li><b>確認</b> 0128306 not found (0 cell hits, incl. substring) in any of 153 zeimu func_req xlsx (all versions 1.0-6.0, all 税目 incl. 指定都市 012 e.g. 482284_001095943.xlsx which has 0128001.. IDs). Link 012o040 in 012 第11.0版 Output sheet</li></ul></details>
+<p class="lesson">グラフの答えは抽出の正しさに左右される。原本を開いて数件確かめるだけで抽出漏れが見つかったので、指摘を外に出す前の原本確認は欠かせない。MDエージェントは 1 セルに複数並んだIDの 2 つめを見落とした（グラフのクエリも最初は同じ見落としをしていた）。なお MDエージェントの回答は、抽出漏れを直す前の Markdown を読んだもの。</p>
+</article><article class="uc" id="u4c">
+<header><span class="id">U4C</span><h3>連携は必須なのに、機能は任意になっていないか</h3><span class="v ok">グラフで即答できる</span></header>
+<dl>
+<dt>場面</dt><dd>ある連携をデータ要件・連携要件では実装必須（◎）としているのに、その連携を使う機能が業務の標準仕様書では標準オプションだと、ベンダーは実装すべきか迷う。そうした食い違いを洗い出したい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">連携（実装類型 ◎）→ REALIZES → 要件（最新版の実装区分が実装必須でない）</dd>
+<dt>グラフの答え</dt><dd>62 件（標準オプション 60 件、実装不可 2 件）。</dd>
+<dt>確かめ方</dt><dd>グラフの結果を基準に、MDエージェントの答えと突き合わせた。さらに 3 件を元の Excel で確かめた。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"></span></td><td>62 件を指摘</td></tr><tr><th scope="row">MDエージェント（グラフとの一致）</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 62 件のうち <b>62</b> 件、誤り 6 件</td></tr></tbody></table></div>
+<details><summary>元の Excel での確認</summary><ul class="spot"><li><b>確認</b> nenkin 1.5 raw_specs/nenkin/0ce7a4_001642883.xlsx sheet 機能・帳票要件_1.5版 row37: ID 260027 (leading zero lost), 実装区分=標準オプション機能. Link 026o005 in raw_specs/data_req/fa23ac_20260930_policies_local_governments_specification_40.zi</li><li><b>確認</b> zeimu 6.0 raw_specs/zeimu/9476b2_001095931.xlsx sheet 機能要件_個人住民税 row786: 0100684 (9.1.8 独自施策システム等への連携), 実装区分=標準オプション機能. Link 010o002 (00 and 01-03 rows) in 010 第11.0版 Output sheet: 標準仕様書関連箇所=0100590/0100684, 実装類型 ◎.</li><li><b>確認</b> kokuho 1.7 bundle raw_specs/kokuho/a179e4_001743902.zip member 04_収納管理/（別紙２）...02_賦課管理（収納）.xlsx sheet 機能・帳票要件一覧 row466: 242785 (13.13.2 共通納税IF 納付書情報アップロード), 実装区分 ○ in both 指定都市 and 一般 columns; legend row2 ○=標準オプション機能. Li</li></ul></details>
+<p class="lesson">◎ が付くのは連携の実装であって、元の機能が任意なら連携も任意に読める。食い違いかどうかの最終判断は所管の解釈が要る。</p>
+</article><article class="uc" id="u4d">
+<header><span class="id">U4D</span><h3>データ項目の定義や連携の記載が、業務間でそろっているか</h3><span class="v ok">点検リストとして使える</span></header>
+<dl>
+<dt>場面</dt><dd>データ要件・連携要件の横並び点検。同じ連携が提供側と受取側の両方に書かれているか、同じ項目の型・桁数がそろっているかを確かめたい。</dd>
+<dt>グラフでたどる道</dt><dd class="path">業務 → SENDS → 連携（どちらの業務の表に書かれていたか）／ データ項目（項目名で突き合わせ、型・桁数を比べる）</dd>
+<dt>グラフの答え</dt><dd>業務間の連携 1,002 件のうち、受取側にしか書かれていないもの 116 件、提供側にしか書かれていないもの 14 件。2 業務以上に出てくる項目名 3,055 件のうち、型・桁数が割れているもの 433 件（生年月日が DATE/10・X/8・X/7、個人番号が X/12・9/10 など）。</dd>
+<dt>確かめ方</dt><dd>照合は未実施。項目名が同じでも意味が違うもの（備考・メモなど）を含むので、件数は上限。</dd>
+</dl>
+<div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"></span></td><td>563 件を指摘</td></tr></tbody></table></div>
+
+<p class="lesson">意味の同じ項目をまとめる辞書があれば、本当の食い違いだけに絞れる。</p>
+</article></div></section>
+
+<section class="band alt" id="caveats"><div class="wrap">
+<h2>注意点</h2>
+<ul class="recs">
+<li>「データが書かれていたか」の分類は、今回の資料と抽出の範囲での判断。国民健康保険の機能要件は第1.7版だけ、文部科学省の 2 本（就学）は取得していない。</li>
+<li>グラフで即答したユースケースの正解は、グラフと同じ抽出結果から別のコードで数えたものが多い。抽出の誤りは両方に入るので、元の Excel での抜き取り確認（U4B・U4C）を併せて読む。</li>
+<li>改正の影響（U2A・U2B）の正解は「後の版で概念語を含む要件が変わった仕様書」という近似で、改正が原因だったかは確かめていない。</li>
+<li>比べた方式: グラフ（Neo4j を Cypher でたどる）、全文検索・RAG（要件や表の行を文字の一致で検索し、上位の行から答えを読む）、MDエージェント（Sonnet が Markdown に書き出した仕様書と条文を grep しながら答える）。</li>
+</ul>
+<p class="small">データは 2026-12-08 時点。生成元: scripts/verify_std.py → scripts/build_page_std.py。詳細と再現手順は docs/standardization.md。</p>
+</div></section>
+<script>{for(const t of document.querySelectorAll('table.gaps')){const h=[...t.tHead.rows[0].cells].map(c=>c.textContent);for(const r of t.tBodies[0].rows)[...r.cells].forEach((c,i)=>{if(i)c.dataset.l=h[i]})}}</script>
+</body></html>

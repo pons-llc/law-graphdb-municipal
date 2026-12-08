@@ -10,3 +10,11 @@ __pycache__/
 *.pyc
 .DS_Store
 .env
+raw_specs/
+kb_std/
+eval_std/vec/
+graph_data_std.json
+graph_std_layer.json
+graph_datareq.json
+kb_spec/
+results/faq_entries.json

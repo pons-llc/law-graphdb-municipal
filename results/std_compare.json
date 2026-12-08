@@ -1,0 +1,283 @@
+{
+ "tasks": {
+  "T1": "住民基本台帳（業務ID 001）からデータを受け取る業務（外部システムを除く）をすべて挙げてください。",
+  "T2": "住民基本台帳法を根拠法令に含む標準化対象事務（標準化対象事務を定める政令の号）をすべて挙げてください。",
+  "T3": "住民記録システム標準仕様書 第6.0版で、改定種別が「修正」の機能IDをすべて挙げてください。",
+  "T4": "税務システム標準仕様書の FAQ で、第5.0版に新たに加わった質問（第4.1版の FAQ に無い質問）の No. をすべて挙げてください。",
+  "T5": "基本データリストに、項目名に「旧氏」を含むデータ項目を持つ業務をすべて挙げてください。",
+  "T6": "戸籍（業務ID 003）が提供する連携のうち、振り仮名（フリガナ）を含む項目を受け渡すものの受取業務（外部システムを除く）をすべて挙げてください。",
+  "T7": "要件の本文・考え方・備考で、戸籍法または戸籍法施行規則の条文を明示的に引用している標準仕様書をすべて挙げてください（spec_id で）。",
+  "T8": "データ要件・連携要件の連携の「標準仕様書関連箇所」に書かれた機能IDのうち、参照先の業務の標準仕様書（最新版）に存在しないものをすべて挙げてください（就学 017・018 は仕様書が無いので除く）。"
+ },
+ "gold_sizes": {
+  "T1": 24,
+  "T2": 4,
+  "T3": 23,
+  "T4": 11,
+  "T5": 12,
+  "T6": 3,
+  "T7": 3,
+  "T8": 4
+ },
+ "results": {
+  "T1": {
+   "graph": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 24,
+    "n_gold": 24,
+    "ms": 3.3
+   },
+   "rag_top10": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 24,
+    "k": 10,
+    "ms": 238.4
+   },
+   "rag_topN": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 24,
+    "k": 24,
+    "ms": 239.8
+   },
+   "agent": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 24,
+    "n_gold": 24
+   }
+  },
+  "T2": {
+   "graph": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 4,
+    "n_gold": 4,
+    "ms": 0.7
+   },
+   "rag_top10": {
+    "recall": 0.5,
+    "precision": 1.0,
+    "n_found": 2,
+    "n_gold": 4,
+    "k": 10,
+    "ms": 84.2
+   },
+   "rag_topN": {
+    "recall": 0.25,
+    "precision": 1.0,
+    "n_found": 1,
+    "n_gold": 4,
+    "k": 4,
+    "ms": 85.7
+   },
+   "agent": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 4,
+    "n_gold": 4
+   }
+  },
+  "T3": {
+   "graph": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 23,
+    "n_gold": 23,
+    "ms": 1.0
+   },
+   "rag_top10": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 23,
+    "k": 10,
+    "ms": 415.7
+   },
+   "rag_topN": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 23,
+    "k": 23,
+    "ms": 426.5
+   },
+   "agent": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 23,
+    "n_gold": 23
+   }
+  },
+  "T4": {
+   "graph": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 11,
+    "n_gold": 11,
+    "ms": 7.4
+   },
+   "rag_top10": {
+    "recall": 0.0,
+    "precision": 0.0,
+    "n_found": 1,
+    "n_gold": 11,
+    "k": 10,
+    "ms": 441.6
+   },
+   "rag_topN": {
+    "recall": 0.0,
+    "precision": 0.0,
+    "n_found": 1,
+    "n_gold": 11,
+    "k": 11,
+    "ms": 441.9
+   },
+   "agent": {
+    "recall": 1.0,
+    "precision": 0.917,
+    "n_found": 12,
+    "n_gold": 11
+   }
+  },
+  "T5": {
+   "graph": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 12,
+    "n_gold": 12,
+    "ms": 18.4
+   },
+   "rag_top10": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 12,
+    "k": 10,
+    "ms": 99.7
+   },
+   "rag_topN": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 12,
+    "k": 12,
+    "ms": 100.0
+   },
+   "agent": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 12,
+    "n_gold": 12
+   }
+  },
+  "T6": {
+   "graph": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 3,
+    "n_gold": 3,
+    "ms": 1.0
+   },
+   "rag_top10": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 3,
+    "k": 10,
+    "ms": 231.5
+   },
+   "rag_topN": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 3,
+    "k": 3,
+    "ms": 230.2
+   },
+   "agent": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 3,
+    "n_gold": 3
+   }
+  },
+  "T7": {
+   "graph": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 3,
+    "n_gold": 3,
+    "ms": 1.1
+   },
+   "rag_top10": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 3,
+    "k": 10,
+    "ms": 252.9
+   },
+   "rag_topN": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 3,
+    "k": 3,
+    "ms": 253.8
+   },
+   "agent": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 3,
+    "n_gold": 3
+   }
+  },
+  "T8": {
+   "graph": {
+    "recall": 1.0,
+    "precision": 1.0,
+    "n_found": 4,
+    "n_gold": 4,
+    "ms": 9.0
+   },
+   "rag_top10": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 4,
+    "k": 10,
+    "ms": 473.4
+   },
+   "rag_topN": {
+    "recall": 0.0,
+    "precision": null,
+    "n_found": 0,
+    "n_gold": 4,
+    "k": 4,
+    "ms": 471.0
+   },
+   "agent": {
+    "recall": 0.5,
+    "precision": 0.286,
+    "n_found": 7,
+    "n_gold": 4
+   }
+  },
+  "_agent_meta": {
+   "model": "sonnet",
+   "tokens": 53740,
+   "tool_uses": 14,
+   "seconds": 57.9,
+   "files_read": "kb_spec/ と questions_for_agent.json のみ",
+   "notes": {
+    "T4": "空白を正規化した質問文で比較（句点の有無で別の質問と判定 → No.42 を誤って新規とした）",
+    "T8": "「0020002/0020004」のように複数IDを並べたセルの2つめと、最新版（第6.0版）ではなく前の版に残るIDを見落とした"
+   }
+  }
+ }
+}
