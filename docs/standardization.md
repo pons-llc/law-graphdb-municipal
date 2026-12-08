@@ -87,7 +87,7 @@ done
 
 ## 6. グラフDBでの検証
 
-前回の法令検索と同じ流れ（抽出 → Neo4j ロード → ユースケース検証 → 検索方式の比較）で、4 つの課題をグラフで解けるかを確かめました。レポートページ: https://claude.ai/artifact/PSJNoeTEi1btWujwiXyL1D （生成元は `scripts/build_page_std.py`）。詳しい表と Cypher は [results/std_usecases_report.md](../results/std_usecases_report.md)、数値は [results/std_summary.json](../results/std_summary.json) と [results/std_compare.json](../results/std_compare.json) にあります。
+前回の法令検索と同じ流れ（抽出 → Neo4j ロード → ユースケース検証 → 検索方式の比較）で、4 つの課題をグラフで解けるかを確かめました。公開レポート: https://claude.ai/artifact/PSJNoeTEi1btWujwiXyL1D （生成元は `scripts/build_page_std.py`）。詳しい表と Cypher は [results/std_usecases_report.md](../results/std_usecases_report.md)、数値は [results/std_summary.json](../results/std_summary.json) と [results/std_compare.json](../results/std_compare.json) にあります。
 
 ### 結論
 
