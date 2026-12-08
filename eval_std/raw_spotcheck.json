@@ -1,0 +1,44 @@
+{
+ "claims": [
+  {
+   "no": 1,
+   "result": "refuted",
+   "evidence": "zeimu 6.0 raw_specs/zeimu/439622_001095938.xlsx sheet 機能要件（指定都市）_個人住民税 row60: 0108035 present, 改定種別=訂正 (not 削除/欠番); also in 5.0 (8b9208_001026743.xlsx) and 5.1 (ed844f_001057315.xlsx, 新規追加/新規採番). Link 010o032 (Output, 実装類型 ○) refs 0108035 in raw_specs/data_req/fa23ac_20260930_policies_local_governments_specification_40.zip 010_個人住民税 第11.0版 - link part confirmed, absence-in-6.0 part refuted."
+  },
+  {
+   "no": 2,
+   "result": "confirmed",
+   "evidence": "zeimu 012固定資産税: main sheet 機能要件_固定資産税 has 0120302 in 3.0 (0c97c0_000898759.xlsx row219), 4.0 (ffb03f_000965135.xlsx row222), 4.1 (ff68bf_001001610.xlsx row222); 5.0 (d9f9c8_001026738), 5.1 (1b73f4_001057310), 6.0 (f590d1_001095933) have it only in 改定履歴シート (rows 49/87), not in the main requirement sheet. Not in 1.0-2.1 files. Link 014o006 (業務014 第11.0版 Output, ◎) refs 0140413/0140467; 0120302 is in 014o006 rows of the 固定資産税 Input sheet (012 zip file, 標準仕様書関連箇所=0120302), not the 014 sheet itself."
+  },
+  {
+   "no": 3,
+   "result": "refuted",
+   "evidence": "zeimu 6.0 raw_specs/zeimu/cd3355_001095950.xlsx sheet 機能要件（指定都市）_滞納管理 row22: 0158011 present (4.1.1 国税連携システムとの連携); also 5.0 (6447b5_001026750.xlsx) and 5.1 (0289b1_001057320.xlsx). Link 015i005 exists in 015 第11.0版 Input sheet (実装類型 ○) with 標準仕様書関連箇所 0158011."
+  },
+  {
+   "no": 4,
+   "result": "confirmed",
+   "evidence": "inkan func_req 3.2 (e8d183/83b304/e03d54) and 3.3 (47c62e/c1475f/f94b2d) .xlsx: 0020004 absent from 機能・帳票要件一覧 and 項目詳細一覧; only in 改定履歴シート row8 as 削除 (令和8年4月1日). Only 3.2/3.3 downloaded. Link 002i005 in 002 第2.5版 Input sheet row: 標準仕様書関連箇所=0020002/0020004, 実装類型 ○. 0020002 exists in 3.x."
+  },
+  {
+   "no": 5,
+   "result": "confirmed",
+   "evidence": "0128306 not found (0 cell hits, incl. substring) in any of 153 zeimu func_req xlsx (all versions 1.0-6.0, all 税目 incl. 指定都市 012 e.g. 482284_001095943.xlsx which has 0128001.. IDs). Link 012o040 in 012 第11.0版 Output sheet: 標準仕様書関連箇所=0128306, 実装類型 ○."
+  },
+  {
+   "no": 6,
+   "result": "confirmed",
+   "evidence": "nenkin 1.5 raw_specs/nenkin/0ce7a4_001642883.xlsx sheet 機能・帳票要件_1.5版 row37: ID 260027 (leading zero lost), 実装区分=標準オプション機能. Link 026o005 in raw_specs/data_req/fa23ac_20260930_policies_local_governments_specification_40.zip 026_国民年金 第4.2版 Output sheet: 標準仕様書関連箇所=0260027/0260436, 実装類型 ◎."
+  },
+  {
+   "no": 7,
+   "result": "confirmed",
+   "evidence": "zeimu 6.0 raw_specs/zeimu/9476b2_001095931.xlsx sheet 機能要件_個人住民税 row786: 0100684 (9.1.8 独自施策システム等への連携), 実装区分=標準オプション機能. Link 010o002 (00 and 01-03 rows) in 010 第11.0版 Output sheet: 標準仕様書関連箇所=0100590/0100684, 実装類型 ◎."
+  },
+  {
+   "no": 8,
+   "result": "confirmed",
+   "evidence": "kokuho 1.7 bundle raw_specs/kokuho/a179e4_001743902.zip member 04_収納管理/（別紙２）...02_賦課管理（収納）.xlsx sheet 機能・帳票要件一覧 row466: 242785 (13.13.2 共通納税IF 納付書情報アップロード), 実装区分 ○ in both 指定都市 and 一般 columns; legend row2 ○=標準オプション機能. Link 024o077 in 024 第8.1版 Output sheet: 標準仕様書関連箇所=0241769/.../0242785/0242786, 実装類型 ◎ (備考: 保険料の場合は標準オプション)."
+  }
+ ]
+}

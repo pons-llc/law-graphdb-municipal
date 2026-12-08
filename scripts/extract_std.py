@@ -178,7 +178,12 @@ def extract_requirements(article_uids: set[str]):
                     continue
                 if re.search(r"見え消し|見消", (wb.get("member") or "") + wb.get("doc_text", "")):
                     continue
-                if not any(s.get("kind") == "requirement_list" and not s.get("redline_sheet") for s in wb["sheets"]):
+                # 棚卸しの判定は見出しを正規化していない（税務 6.0 の指定都市版は「6.0版機能ＩＤ」で other_table になる）ので、
+                # 見出しを NFKC にかけて要件一覧かどうかを判定し直す
+                def looks_req(s: dict) -> bool:
+                    r = inv.assign_roles([nfkc(c) for c in s.get("columns") or []])
+                    return bool((r.get("req_text") and (r.get("req_id") or r.get("func_name"))) or (r.get("req_id") and r.get("impl_class")))
+                if not any((s.get("kind") == "requirement_list" or looks_req(s)) and not s.get("redline_sheet") for s in wb["sheets"]):
                     continue
                 try:
                     data = load_member(wb)
