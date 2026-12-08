@@ -237,6 +237,11 @@ def extract_requirements(article_uids: set[str]):
                             rid = ""
                         if re.fullmatch(r"\d{6}", rid):  # 数値セルで先頭の 0 が落ちた機能ID（250526 → 0250526）
                             rid = rid.zfill(7)
+                        prev_id = ""
+                        two = re.findall(r"(?<!\d)\d{7}(?!\d)", rid)
+                        if len(two) >= 2 and re.fullmatch(r"[\d\s/,、→\-]+", rid):
+                            # 後期高齢 1.2 の分割行は ID 欄に「元ID 新ID」（0250022 0250373）と書く。新 ID をこの行の ID にし、元 ID を残す
+                            prev_id, rid = two[0], two[-1]
                         key = rid or hashlib.sha1((name + "|" + " / ".join(fn_parts) + "|" + text[:80]).encode()).hexdigest()[:10]
                         uid = f"{sid}:{key}"
                         h = hashlib.sha1(text.encode()).hexdigest()[:12]
@@ -244,6 +249,8 @@ def extract_requirements(article_uids: set[str]):
                         rec.update({"func_name": " / ".join(fn_parts)[:200], "text": text[:2000],
                                     "rationale": rationale[:2000], "note": note[:500], "impl": impl,
                                     "sheet": name, "last_version": ver})
+                        if prev_id:
+                            rec["split_from"] = prev_id
                         rvers.append({"uid": uid, "spec_id": sid, "version": ver, "impl": impl,
                                       "change": change[:40], "text_hash": h})
                         stats["rows"] += 1
