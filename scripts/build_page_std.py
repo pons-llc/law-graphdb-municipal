@@ -110,7 +110,7 @@ FIG = [(ref_miss, "連携仕様が参照する機能IDのうち、最新版の�
 figs = "".join(f'<div class="fg"><b>{n(v)}</b><span>{E(t)}</span></div>' for v, t in FIG)
 
 secs = [("q4", "仕様書間の整合"), ("q1", "根拠法令"), ("q2", "制度改正の影響"), ("q3", "FAQの有効性"),
-        ("cmp", "検索方式の比較"), ("lim", "限界")]
+        ("cmp", "検索方式の比較"), ("next", "今後に向けて"), ("lim", "限界")]
 nav = "".join(f'<a href="#{k}">{v}</a>' for k, v in secs)
 
 HTML = f"""<!DOCTYPE html>
@@ -164,6 +164,12 @@ tr.hl th{{font-weight:700}}
 .key{{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:14px}}.key i{{display:inline-block;width:12px;height:12px;margin-right:5px;vertical-align:-1px}}.key .tot{{color:var(--mute)}}
 .cm{{display:grid;grid-template-columns:auto 1fr 1fr;max-width:420px;font-size:15px}}
 .cm div{{padding:10px;border-bottom:1px solid var(--rule);text-align:right;font-variant-numeric:tabular-nums}}
+.steps{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 clamp(20px,3vw,40px);counter-reset:s}}
+.step{{border-top:3px solid var(--ink);padding:14px 0 18px}}.step h3{{margin:0 0 8px;font-size:18px}}
+.step h3::before{{counter-increment:s;content:counter(s);display:inline-block;width:1.6em;height:1.6em;line-height:1.6em;text-align:center;margin-right:8px;background:var(--g);color:var(--bg);font-size:14px}}
+.step p{{font-size:15px}}.step .tag{{font-size:13px;color:var(--mute)}}
+@media(max-width:900px){{.steps{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
+@media(max-width:600px){{.steps{{grid-template-columns:minmax(0,1fr)}}}}
 .cm .h{{text-align:left;color:var(--mute);font-size:13px}}.cm .tp{{background:color-mix(in srgb,var(--g) 22%,transparent);font-weight:700}}
 .dark{{background:var(--ink);color:var(--bg)}}.dark .small{{color:color-mix(in srgb,var(--bg) 75%,var(--ink))}}
 ul{{padding-left:1.2em;margin:0 0 12px}}li{{margin-bottom:6px;max-width:72ch}}
@@ -264,6 +270,19 @@ pre,.scroll{{overflow-x:auto}}html{{scroll-padding-top:16px}}
 <div>
 <h3>グラフの満点は割り引いて読む</h3>
 <p>正解とグラフは同じ抽出結果から作っている。測ったのは「抽出したデータを正しくたどれるか」で、抽出の正しさではない。また Cypher も書き方しだいで漏れる。課題 4 のクエリは最初、1 セルに複数並んだIDを照合し漏らして 15 件中 2 件を落としていた（直して一致）。</p>
+</div>
+</div></section>
+
+<section class="band" id="next"><div class="wrap">
+<h2>今後に向けて: 整合チェックを運用に乗せ、推定は「書いてもらう」と「概念」で置き換える</h2>
+<p>効いたもの・効かなかったものから、次に打つ手を優先順に並べた。</p>
+<div class="steps">
+<div class="step"><h3>整合チェックを版ごとに回す</h3><p>課題 4 のクエリは推定を含まない照合なので、仕様書やデータ要件の新しい版が出るたびに回し、前回との差分だけを見る回帰チェックにできる。所管に伝える前に、今回の件数を原本の Excel で確かめる。</p><p class="tag">すぐできる</p></div>
+<div class="step"><h3>根拠条文は「列」で持ってもらう</h3><p>推定が外れる主因は検索方式ではなく、要件の大半が根拠条文を持たない一般機能であること。要件を「法定の手続・記載事項」と「一般機能」に先に分け、前者だけ候補を出して人が確定する。本筋は機能要件一覧に根拠条文の列を設けてもらうこと。</p><p class="tag">要件の分類から</p></div>
+<div class="step"><h3>改正の影響は「概念」を軸にたどる</h3><p>旧氏・振り仮名の影響は、法令の参照ではなくデータ項目を伝って広がった。概念のノードに法令の定義語・データ項目・要件を結べば、改正 → 項目 → 受取業務 → 仕様書と一本でたどれる。正解は改定概要・新旧対照から実際の改定として作り直す。</p><p class="tag">グラフの拡張</p></div>
+<div class="step"><h3>FAQ は種類を分け、食い違いで判定する</h3><p>方針・運用の FAQ と、個別の機能・帳票の FAQ を分け、後者だけを要件に結ぶ。古さは「結んだ要件が変わったか」ではなく、「新しい版の本文と回答が食い違うか」を LLM に判定させる形に変える。</p><p class="tag">方法の作り直し</p></div>
+<div class="step"><h3>版をまたいで要件をつなぐ</h3><p>機能IDが版で振り直される仕様書がある。改定概要の新旧番号や本文の類似度で同じ要件をつなぎ、本文も版ごとに持つ。Excel の表記の揺れで照合が何度も漏れたので、件数の急な増減を検知するチェックも入れる。</p><p class="tag">データの持ち方</p></div>
+<div class="step"><h3>独立した正解を作り、推定は必ず抜き取る</h3><p>グラフの満点は抽出と同じ材料で測った結果。業務担当者に要件と根拠条文の対応を 50 件ほど付けてもらい、独立した正解セットを作る。推定の関係は使う前に抜き取りで測る（今回 40 件の判定は 1 分程度）。次はエージェントに Cypher を道具として持たせる組み合わせを試す。</p><p class="tag">評価</p></div>
 </div>
 </div></section>
 
