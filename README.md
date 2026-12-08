@@ -145,11 +145,53 @@ done
 2. 改正法の新旧対照（e-Gov API v2 の revisions）を取り込み、UC2 の影響分析を**実際の改正条文**で動かす。
 3. UC9 は全文検索とベクトル検索を組み合わせて根拠条文を探し、グラフで周りを拡張して LLM に回答させる構成にし、正解付きの評価セット（50 問以上）で回答品質を測る。
 
+## 6.5 自治体システム標準化の調査（データ収集まで）
+
+次の 4 点を調べるための準備として、標準仕様書と根拠法令を集めました（2026-12-08 時点）。
+
+1. 標準仕様書の機能要件と、その根拠になっている法令の関係
+2. 一つの制度改正が、複数の標準化対象事務に及ぼす影響
+3. 標準仕様書が改定されたとき、過去の FAQ がまだ有効か
+4. 標準仕様書どうしの依存関係と整合性
+
+### 集めたもの
+
+| 対象 | 範囲 | 件数 |
+|---|---|---|
+| 業務別の標準仕様書 | デジタル庁の一覧に載っている 23 本のうち 21 本（全版） | 本体・機能要件・帳票一覧・改定概要・正誤表・FAQ・告示など 862 ファイル |
+| 共通の仕様書（デジタル庁） | 管理方針・横並び調整方針、共通機能、データ要件・連携要件（業務別×全版）、文字要件 | 604 ファイル |
+| 根拠法令 | 標準化対象事務を定める政令・命令、児童手当法、国民年金法、予防接種法、学校教育法施行令、各法の施行令・施行規則など 42 件 | `catalog_std.json`、条文 5,097 件 |
+
+- FAQ は税務（第1.0版〜第6.0版の 9 版分）、データ要件・連携要件の各論 FAQ、共通機能 FAQ、文字要件 FAQ を取得しました。厚労省・こども家庭庁のページには、仕様書についての FAQ が見当たりませんでした。
+- 取得するのは、調査に使う種別だけです。帳票レイアウト・帳票詳細要件・業務フロー・見え消し版・戸籍の一括版 PDF（1 件 100MB 超）は、目録に載せるだけで取得していません。`--all` を付けるとすべて取得します。
+- 文部科学省の 2 本（就学事務〈学齢簿編製等〉・就学援助）は対象外です。www.mext.go.jp が中間証明書を送ってこないため、TLS 検証が通りません。
+- 「標準化対象事務を定める政令」は条がなく、本則に号を並べた形なので、law2markdown では本文が出力されません。後の工程で XML（`raw_xml/504CO0000000001.xml`）から直接読みます。
+
+### 目録 `spec_catalog.json`
+
+添付ファイル 1 件ごとに、仕様書（`spec_id`）、版（`version`）、種別（`category`）、見え消しかどうか（`redline`）、リンク文言、掲載ページ、ローカルのパス、SHA-256 を記録しています。版と種別は、掲載ページのリンク文言・直前の文字列・表の行・見出しから、ルールベースで推定しています。
+
+種別: `main`（本体）/ `func_req`（機能要件）/ `form_list`（帳票一覧）/ `revision`（改定概要・新旧対照・修正事項一覧）/ `errata`（正誤表）/ `faq` / `legal`（告示・省令・標準化基準）/ `data_req`（データ要件・連携要件）/ `policy`（共通方針）/ `terms`（用語集）/ `bundle`（業務単位の別紙 zip。最新版だけ取得）
+
+### 再現
+
+```bash
+.venv/bin/python scripts/fetch_specs.py --list   # 目録だけ作る
+.venv/bin/python scripts/fetch_specs.py          # 目録を作って取得（約 1,470 ファイル・2.4GB）→ raw_specs/
+.venv/bin/python scripts/fetch_laws.py --set std # 根拠法令 → raw_xml/, catalog_std.json
+for id in $(.venv/bin/python -c "import json;print(' '.join(l['law_id'] for l in json.load(open('catalog_std.json'))))"); do
+  vendor/law2markdown-main/.venv/bin/law2md convert raw_xml/$id.xml -o kb_std --law-id $id
+done
+# 注意: 標準化対象事務を定める「政令」と「命令」は、法令名が切り詰められて出力先のディレクトリが同じになる。
+#       それぞれを別のディレクトリ名に移すこと（kb_std/標準化対象事務を定める政令、…政令に規定する命令）
+```
+
 ## 7. このリポジトリに含まないもの
 
 容量が大きいか、手順 5 で再生成できるものは入れていません。
 
-- `raw_xml/`（e-Gov の法令 XML）、`kb/`（law2markdown の出力）、`graph_data.json`（抽出結果）
+- `raw_xml/`（e-Gov の法令 XML）、`kb/` と `kb_std/`（law2markdown の出力）、`graph_data.json`（抽出結果）
+- `raw_specs/`（標準仕様書・FAQ などの元ファイルと、たどったページの HTML。`scripts/fetch_specs.py` で再取得）
 - `eval/vec/`（ベクトル索引。`scripts/build_vectors.py` で再生成。モデルは [cl-nagoya/ruri-v3-130m](https://huggingface.co/cl-nagoya/ruri-v3-130m) を `tools/models/ruri-v3-130m` に置く）
 - `vendor/`（law2markdown）、`tools/`（Neo4j 本体・埋め込みモデル）、`.venv/`
 

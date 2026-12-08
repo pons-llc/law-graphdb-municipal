@@ -4,7 +4,8 @@ law2markdown 同梱の downloader は API v1 (elaws.e-gov.go.jp) を使うが、
 本環境では v1 に TLS 接続できないため v2 (laws.e-gov.go.jp/api/2) を利用する。
 取得した XML は law2markdown の `convert` にそのまま渡せる（内側の <Law> を自動検出する）。
 
-usage: python scripts/fetch_laws.py
+usage: python scripts/fetch_laws.py              # 既存 38 法令
+       python scripts/fetch_laws.py --set std    # 標準化対象事務の根拠法令
 """
 
 from __future__ import annotations
@@ -78,6 +79,58 @@ LAWS: dict[str, list[str]] = {
     "選挙": ["公職選挙法"],
 }
 
+# 自治体システム標準化の調査用（--set std）。標準化対象事務の根拠法令と、その施行令・施行規則。
+# 既存 38 法令と重なるもの（住基法・戸籍法・地方税法・介護保険法など）は LAWS 側で取得済み。
+LAWS_STD: dict[str, list[str]] = {
+    "標準化制度": [
+        "地方公共団体情報システムの標準化に関する法律第二条第一項に規定する標準化対象事務を定める政令",
+        "地方公共団体情報システムの標準化に関する法律第二条第一項に規定する標準化対象事務を定める政令に規定するデジタル庁令・総務省令で定める事務を定める命令",
+    ],
+    "住民記録・戸籍・選挙": [
+        "住民基本台帳法施行令",
+        "住民基本台帳法施行規則",
+        "戸籍法施行規則",
+        "公職選挙法施行令",
+        "公職選挙法施行規則",
+    ],
+    "税務": ["地方税法施行令", "地方税法施行規則"],
+    "就学": [
+        "学校教育法",
+        "学校教育法施行令",
+        "学校教育法施行規則",
+        "就学困難な児童及び生徒に係る就学奨励についての国の援助に関する法律",
+        "学校保健安全法",
+    ],
+    "健康管理": ["健康増進法", "予防接種法", "母子保健法", "感染症の予防及び感染症の患者に対する医療に関する法律"],
+    "子ども・子育て": [
+        "児童手当法",
+        "児童手当法施行令",
+        "児童扶養手当法",
+        "児童扶養手当法施行令",
+        "子ども・子育て支援法施行令",
+        "就学前の子どもに関する教育、保育等の総合的な提供の推進に関する法律",
+    ],
+    "福祉": [
+        "生活保護法施行規則",
+        "中国残留邦人等の円滑な帰国の促進並びに永住帰国した中国残留邦人等及び特定配偶者の自立の支援に関する法律",
+        "身体障害者福祉法",
+        "知的障害者福祉法",
+        "精神保健及び精神障害者福祉に関する法律",
+        "特別児童扶養手当等の支給に関する法律",
+        "障害者の日常生活及び社会生活を総合的に支援するための法律施行令",
+        "介護保険法施行令",
+        "介護保険法施行規則",
+    ],
+    "医療保険・年金": [
+        "国民健康保険法施行令",
+        "国民健康保険法施行規則",
+        "高齢者の医療の確保に関する法律施行令",
+        "国民年金法",
+        "国民年金法施行令",
+    ],
+    "人口動態・火葬": ["人口動態調査令", "統計法", "墓地、埋葬等に関する法律", "墓地、埋葬等に関する法律施行規則"],
+}
+
 
 def curl(url: str) -> bytes:
     """urllib はプロキシ経由で chunked 応答が途切れることがあるため curl を使う."""
@@ -103,9 +156,15 @@ def resolve_law_id(title: str) -> dict | None:
 
 
 def main() -> None:
+    import argparse
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--set", choices=["base", "std"], default="base",
+                    help="base: 既存の 38 法令（catalog.json） / std: 標準化対象事務の根拠法令（catalog_std.json）")
+    args = ap.parse_args()
+    laws, catalog_name = (LAWS, "catalog.json") if args.set == "base" else (LAWS_STD, "catalog_std.json")
     RAW.mkdir(exist_ok=True)
     catalog = []
-    for domain, titles in LAWS.items():
+    for domain, titles in laws.items():
         for title in titles:
             info = resolve_law_id(title)
             if not info:
@@ -138,7 +197,7 @@ def main() -> None:
                 }
             )
             print(f"ok {law_id} {title} ({out.stat().st_size // 1024} KB)")
-    (ROOT / "catalog.json").write_text(json.dumps(catalog, ensure_ascii=False, indent=2))
+    (ROOT / catalog_name).write_text(json.dumps(catalog, ensure_ascii=False, indent=2))
     print(f"{len(catalog)} laws")
 
 
