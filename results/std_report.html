@@ -11,7 +11,7 @@
    PICTURE 13 のユースケースを「データが書かれていたか」で左右に分けた判定図。左は全部使える、右は全部使えない
    COLOUR 淡いピンクの地、墨、ティール＝使える、灰＝条件付き、クラレット＝使えない
    TYPE Libre Franklin 800 + Noto Sans JP
-   LAYOUT 見出しと結論、その下に左右の判定図。続いて課題の表、グラフDBの 3 つの役割、提言、付録のユースケース。スマホは 1 列 */
+   LAYOUT 見出しと結論、その下に左右の判定図。続いて課題の表、グラフDBの 3 つの役割、デジタル庁への提言、付録のユースケース。スマホは 1 列 */
 :root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff6f3,#261c18);--ink:light-dark(#1a1817,#f4e9e4);--mute:light-dark(#5e5350,#b9aaa4);--rule:light-dark(#e9bcb0,#4a3a34);--g:light-dark(#0d7680,#3fb5bf);--c:light-dark(#990f3d,#f06a92);--q:light-dark(#8a7a74,#9d8b84)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
@@ -53,7 +53,7 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);fon
 <header class="band"><div class="wrap">
 <h1>標準化に本当に必要なのは、データ整理だった</h1>
 <p class="lede">標準仕様書 21 本の機能要件・FAQ・業務間連携をグラフDBに入れ、4 つの課題に 13 のユースケースを置いて確かめた。答えられたかどうかを分けたのは、検索の手法ではなく、要るデータが資料に構造として書かれていたかどうかだった。書かれていた 8 件はグラフですべて答えられ、書かれていなかった 5 件は、どの手法でも使える答えにならなかった。</p>
-<nav class="nav"><a href="#gaps">データ整理の課題</a><a href="#roles">グラフDBの役割</a><a href="#recs">提言</a><a href="#topic1">ユースケースの記録</a><a href="#caveats">注意点</a></nav>
+<nav class="nav"><a href="#gaps">データ整理の課題</a><a href="#roles">グラフDBの役割</a><a href="#recs">デジタル庁への提言</a><a href="#topic1">ユースケースの記録</a><a href="#caveats">注意点</a></nav>
 <div class="split"><div class="side yes"><h3><b>8/8</b>データが資料に構造として書かれていた</h3><p class="small">表の列・行として書かれていて、グラフの関係にそのまま移せたもの</p><a class="chip ok" href="#u1c"><span><b class="cid">U1C</b> 根拠条文が書かれていない要件はどれだけあるか</span><small>要るデータ: 要件本文中の条文番号（有無を数える）</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u2c"><span><b class="cid">U2C</b> この法律を改正すると、どの標準化対象事務に及ぶか</span><small>要るデータ: 政令の号と根拠法律の対応</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u3b"><span><b class="cid">U3B</b> 新しい版で、どの FAQ が増えたか</span><small>要るデータ: FAQ の版と質問</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u3c"><span><b class="cid">U3C</b> 新しい版で、どの要件が修正されたか</span><small>要るデータ: 版ごとの改定種別</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4a"><span><b class="cid">U4A</b> この業務の仕様を変えたら、どこと調整が要るか</span><small>要るデータ: 業務間の連携一覧</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4b"><span><b class="cid">U4B</b> 連携仕様が、消えた要件を参照していないか</span><small>要るデータ: 連携の関連箇所（機能ID）と要件の版</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4c"><span><b class="cid">U4C</b> 連携は必須なのに、機能は任意になっていないか</span><small>要るデータ: 連携の実装類型と要件の実装区分</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4d"><span><b class="cid">U4D</b> データ項目の定義や連携の記載が、業務間でそろっているか</span><small>要るデータ: 業務ごとの連携とデータ項目の定義</small><b>点検リストとして使える</b></a></div><div class="side no"><h3><b>0/5</b>書かれておらず、推定で補った</h3><p class="small">類似度による推定や文字列の一致で、関係を作るしかなかったもの</p><a class="chip mid" href="#u1a"><span><b class="cid">U1A</b> 条文が改正されたら、どの要件を見直すか</span><small>要るデータ: 要件ごとの根拠条文</small><b>候補出しには使える</b></a><a class="chip ng" href="#u1b"><span><b class="cid">U1B</b> この要件の根拠条文はどれか</span><small>要るデータ: 要件ごとの根拠条文</small><b>単独では使えない</b></a><a class="chip mid" href="#u2a"><span><b class="cid">U2A</b> 戸籍法改正（氏名の振り仮名）で、どの仕様書の改定が要るか</span><small>要るデータ: 「振り仮名」という概念と、それを扱う要件・項目の対応</small><b>法令だけでは足りない</b></a><a class="chip mid" href="#u2b"><span><b class="cid">U2B</b> 住民基本台帳法施行令改正（旧氏の記載）で、どの仕様書の改定が要るか</span><small>要るデータ: 「旧氏」という概念と、それを扱う要件・項目の対応</small><b>法令だけでは足りない</b></a><a class="chip ng" href="#u3a"><span><b class="cid">U3A</b> 仕様書が改定されたとき、どの FAQ を見直すか</span><small>要るデータ: FAQ が対象とする要件</small><b>今の方法では使えない</b></a></div></div>
 <div class="nav" style="margin-top:6px"><span class="small">色: ティール＝そのまま使える、灰＝条件付き、赤＝使えない。項目を押すと記録へ移る。</span></div>
 </div></header>
@@ -71,14 +71,15 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);fon
 </div></section>
 
 <section class="band alt" id="recs"><div class="wrap">
-<h2>提言: 整理する順番</h2>
+<h2>デジタル庁への提言</h2>
+<p>標準仕様書の本体は各府省が作るが、共通の様式とルール（管理方針・横並び調整方針）、データ要件・連携要件、共通機能はデジタル庁が担う。今回見つかった課題の多くは、この共通の部分で手当てできる。すぐできるものから並べる。</p>
 <ol class="recs">
-<li><b>整合チェックを、版を出す前の工程に入れる。</b>参照切れ・区分の食い違い・片側だけの連携は、グラフへの照会で機械的に見つかる。今ある資料のまま、すぐ始められる。指摘を外に出す前に、数件は原本で確かめる（今回もそれで抽出漏れが見つかった）。</li>
-<li><b>機能要件一覧に「根拠条文」の列を設ける。</b>法令ID と条で書けば、そのまま要件 → 条文の関係になり、条文改正からの逆引き（U1A）が推定なしで即答になる。明示引用だけだと正解 34 件のうち 8 件しか拾えず、推定で補っても誤りが半分を超えた。</li>
-<li><b>機能IDを版で変えない。変えるなら新旧対応表を付ける。</b>改定の追跡と、FAQ・連携からの参照の前提になる。</li>
-<li><b>業務をまたぐ共通の項目辞書を作る。</b>「旧氏」「振り仮名」のような概念に ID を振り、各業務のデータ項目と要件を結ぶ。制度改正の影響は法令の参照より項目を伝って広がった（旧氏は項目の経路を足して初めて正解 5 本すべてを拾え、振り仮名は 9 本のうち 3 本どまり）。</li>
-<li><b>FAQ に対象の機能IDを付ける。</b>今は自分の仕様書の機能IDを書いた FAQ が 10 件で、改定のたびに見直す FAQ を絞り込めない。</li>
-<li><b>様式を機械で読める形にそろえる。</b>1 セル 1 値、半角の見出し、版の対応表。Excel と一緒に CSV や JSON を配る。</li>
+<li><b>横並び調整の工程に、公開前の整合チェックを組み込む。</b>データ要件・連携要件と各府省の機能要件を、版を公開する前に機械的に突き合わせる。参照切れ（4 件）、◎ の連携と任意の機能の食い違い（62 件）、片側だけの連携（130 件）は、今ある資料のままグラフへの照会で見つかった。指摘は原本での確認を経て各府省に返す。</li>
+<li><b>機能要件一覧の共通様式に「根拠条文」の列を設け、各府省に記入を求める。</b>法令ID と条で書けば、条文改正からの逆引き（U1A）が推定なしで即答になる。今は条文番号を書いた要件が 1.6% で、明示引用だけだと見直すべき要件 34 件のうち 8 件しか拾えず、推定で補っても誤りが半分を超えた。</li>
+<li><b>機能IDの管理ルールを共通ルールとして定める。</b>版をまたいで ID を変えない。変えるときは新旧対応表を付ける。改定の追跡と、連携要件・FAQ からの参照の前提になる。</li>
+<li><b>データ要件・連携要件に、業務をまたぐ共通の項目辞書を加える。</b>基本データリストはすでにあるので、「旧氏」「振り仮名」のような概念に ID を振り、各業務の項目と機能要件を結ぶ。制度改正の影響は法令の参照より項目を伝って広がった（旧氏は項目の経路を足して初めて正解 5 本すべてを拾え、振り仮名は 9 本のうち 3 本どまり）。同じ項目名で型・桁数が割れている 433 件の整理もここで進む。</li>
+<li><b>FAQ の様式に「対象の機能ID」の欄を設ける。</b>まずデジタル庁が出す共通機能・データ要件の FAQ から始め、各府省の FAQ にも広げる。今は自分の仕様書の機能IDを書いた FAQ が 757 件中 10 件で、仕様書の改定のたびに見直す FAQ を絞り込めない。</li>
+<li><b>機械で読める形での公開を共通ルールにする。</b>1 セル 1 値、半角の見出し、仕様書とデータ要件・連携要件の版の対応表。Excel と一緒に CSV や JSON を配る。今回、全角の見出しひとつで 120 件の要件を読み落とした。</li>
 </ol>
 </div></section>
 
