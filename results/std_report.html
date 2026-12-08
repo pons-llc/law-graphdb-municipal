@@ -1,61 +1,89 @@
 <!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>標準仕様書グラフ検証</title>
-<meta name="claude:search" content="自治体システム標準化の標準仕様書（機能要件・FAQ・データ要件と連携要件）を法令グラフに重ね、4 つの課題ごとに具体的な業務の場面を置いてグラフDBで答えを出し、正解や元の資料と照らして確かめた検証レポート。課題別の判定ボードと、ユースケースごとの場面・たどる道・答え・確かめ方・方式比較を並べた技術レポート。">
+<title>標準化とデータ整理</title>
+<meta name="claude:search" content="自治体システム標準化の標準仕様書・FAQ・データ要件と連携要件をグラフDBに入れて 13 のユースケースで検証した報告書。答えられたかどうかを分けたのは検索の手法ではなく、資料にデータが構造として書かれていたかどうかだった、という結論と、見つかったデータ整理の課題、グラフDBの役割、整理の優先順位を並べた。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@600;800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: 検証の記録。結論を先に、各ユースケースは同じ型で
-   IDEA 新聞の図解面の「判定表」。課題ごとの列に、ユースケースの判定を並べる
-   PICTURE 4 列の判定ボード（ユースケース 13 件、色で判定）
+/* VOICE work: 関係者向けの報告書。結論を先に、根拠は数字で
+   IDEA 新聞の図解面。見出しが発見で、その下に「分かれ目」を見せる図
+   PICTURE 13 のユースケースを「データが書かれていたか」で左右に分けた判定図。左は全部使える、右は全部使えない
    COLOUR 淡いピンクの地、墨、ティール＝使える、灰＝条件付き、クラレット＝使えない
    TYPE Libre Franklin 800 + Noto Sans JP
-   LAYOUT 見出しと結論の下に判定ボード、続いて課題ごとの帯にユースケースのカード。スマホは 1 列 */
+   LAYOUT 見出しと結論、その下に左右の判定図。続いて課題の表、グラフDBの 3 つの役割、提言、付録のユースケース。スマホは 1 列 */
 :root{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff6f3,#261c18);--ink:light-dark(#1a1817,#f4e9e4);--mute:light-dark(#5e5350,#b9aaa4);--rule:light-dark(#e9bcb0,#4a3a34);--g:light-dark(#0d7680,#3fb5bf);--c:light-dark(#990f3d,#f06a92);--q:light-dark(#8a7a74,#9d8b84)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}
 .band{padding:clamp(28px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
 h1,h2,h3{font-family:"Libre Franklin","Noto Sans JP",sans-serif;font-weight:800;line-height:1.2;text-wrap:balance;margin:0}
-h1{font-size:clamp(28px,3.6vw,44px);font-weight:900;max-width:22em}h2{font-size:clamp(22px,2.4vw,30px);margin-bottom:18px}h3{font-size:18px}
-p{margin:0 0 10px;max-width:70ch}.lede{font-size:18px;margin:14px 0 6px}.small{font-size:14px;color:var(--mute)}
-.board{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:26px}
-.col h3{font-size:16px;border-top:3px solid var(--ink);padding-top:8px;margin-bottom:8px}.col h3 span{font-weight:400;font-size:14px;color:var(--mute)}
-.chip{display:block;text-decoration:none;color:var(--ink);background:var(--card);border-left:6px solid var(--q);padding:9px 10px;margin-bottom:8px;min-height:44px}
-.chip span{display:block;font-size:14px;line-height:1.45}.chip b{display:block;font-size:13px;margin-top:3px}
-.chip.ok{border-color:var(--g)}.chip.ok b{color:var(--g)}.chip.ng{border-color:var(--c)}.chip.ng b{color:var(--c)}.chip.mid b{color:var(--mute)}
-.key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-top:6px}.key i{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}
-.t2,.t4{background:var(--card)}.t2 .uc,.t4 .uc{background:var(--bg)}
+h1{font-size:clamp(32px,4.4vw,52px);font-weight:900;max-width:16em}h2{font-size:clamp(22px,2.4vw,30px);margin-bottom:14px}h3{font-size:18px}
+p{margin:0 0 10px;max-width:70ch}.lede{font-size:18px;margin:16px 0 8px;max-width:62ch}.small{font-size:14px;color:var(--mute)}
+.nav{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:15px}.nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid var(--g);padding:8px 0}
+.split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px);margin-top:26px}
+.side{border-top:4px solid var(--g);padding-top:10px}.side.no{border-color:var(--c)}
+.side h3{display:flex;align-items:baseline;gap:12px;font-size:18px}.side h3 b{font:900 clamp(34px,4vw,46px)/1 "Libre Franklin";color:var(--g)}.side.no h3 b{color:var(--c)}
+.chip{display:block;text-decoration:none;color:var(--ink);background:var(--card);border-left:6px solid var(--q);padding:8px 10px;margin-bottom:8px}
+.chip span{display:block;font-size:15px;line-height:1.45}.chip small{display:block;font-size:13px;color:var(--mute)}.chip>b{display:block;font-size:13px}.cid{color:var(--mute);font-family:"Libre Franklin"}
+.chip.ok{border-color:var(--g)}.chip.ok>b{color:var(--g)}.chip.ng{border-color:var(--c)}.chip.ng>b{color:var(--c)}.chip.mid>b{color:var(--mute)}
+.alt{background:var(--card)}.alt .uc,.t2 .uc,.t4 .uc{background:var(--bg)}.t2,.t4{background:var(--card)}
+table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-align:top}
+thead th{font-size:13px;color:var(--mute);border-bottom:1px solid var(--ink)}tbody th{font-weight:700}.nw{white-space:nowrap}
+.roles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,32px)}.role{border-top:3px solid var(--g);padding-top:10px}.role p{font-size:15px}
+.recs{padding-left:1.3em;margin:0}.recs li{margin-bottom:10px;max-width:80ch}
 .uc{background:var(--card);padding:18px 20px 14px;margin-bottom:22px;border-top:3px solid var(--ink)}
 .uc header{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:10px}
-.uc .id{font:800 14px "Libre Franklin";color:var(--mute)}.uc h3{font-size:20px;flex:1 1 16em}
+.uc .id{font:800 14px "Libre Franklin";color:var(--mute)}.uc h3{font-size:19px;flex:1 1 16em}.th{font-size:22px;margin-bottom:14px}
 .v{font-size:13px;font-weight:700;padding:2px 10px;color:#fff;white-space:nowrap}.v.ok{background:var(--g)}.v.mid{background:var(--q)}.v.ng{background:var(--c)}
-dl{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 16px;margin:0 0 12px}dt{font-size:14px;color:var(--mute);font-weight:700}dd{margin:0;max-width:72ch}
-dd.path{font-size:14px}
-table{border-collapse:collapse;width:100%;font-size:15px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}
-table.res th{font-weight:400;width:38%}td.m{width:22%}
+dl{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 16px;margin:0 0 12px}dt{font-size:14px;color:var(--mute);font-weight:700}dd{margin:0;max-width:72ch}dd.path{font-size:14px}
+table.res th{font-weight:400;width:38%}td.m{width:22%;vertical-align:middle}
 .bar{display:block;height:10px;background:color-mix(in srgb,var(--q) 25%,transparent)}.bar i{display:block;height:100%;background:var(--g)}
 .mini td,.mini th{font-size:14px;padding:4px 8px}.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
 .ex{font-size:14px;margin:10px 0 0;padding-left:10px;border-left:2px solid var(--rule);max-width:none}
-details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);font-weight:700;padding:6px 0}
-.spot{margin:6px 0;padding-left:1.2em}.spot li{margin-bottom:4px}
-.lesson{margin:14px 0 0;padding:10px 12px;background:color-mix(in srgb,var(--g) 12%,transparent);max-width:none}
-.lesson::before{content:"分かったこと　";font-weight:700}
-.next{padding-left:1.3em;margin:0}.next li{margin-bottom:12px;max-width:78ch}
+details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);font-weight:700;padding:6px 0}.spot{margin:6px 0;padding-left:1.2em}
+.lesson{margin:14px 0 0;padding:10px 12px;background:color-mix(in srgb,var(--g) 12%,transparent);max-width:none}.lesson::before{content:"分かったこと　";font-weight:700}
 .scroll{overflow-x:auto}html{scroll-padding-top:12px}
-@media(max-width:900px){.board{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:600px){.board{grid-template-columns:minmax(0,1fr)}dl{grid-template-columns:minmax(0,1fr)}dt{margin-top:4px}table.res th{width:auto}td.m{display:none}table{font-size:14px}}
+@media(max-width:900px){.roles{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:700px){.split{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){dl{grid-template-columns:minmax(0,1fr)}table.res th{width:auto}td.m{display:none}table{font-size:14px}.nw{white-space:normal}
+.gaps thead{display:none}.gaps tr{display:grid;padding:8px 0;border-bottom:1px solid var(--rule)}.gaps th,.gaps td{border:0;padding:2px 0}.gaps td::before{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}}
 </style></head><body>
 
 <header class="band"><div class="wrap">
-<h1>課題ごとに実務の場面を置いて確かめると、グラフで解けたのは「数え上げ」と「突き合わせ」だった</h1>
-<p class="lede">標準仕様書 21 本の機能要件・FAQ・業務間の連携を法令グラフに重ね、4 つの課題に 13 件のユースケースを置いた。グラフでそのまま答えられたのは 8 件。根拠条文の推定と、古くなった FAQ の検出は、今の方法では使えなかった。</p>
-<p class="small">各ユースケースは、場面 → グラフでたどる道 → グラフの答え → 確かめ方（正解の作り方）→ 他の方式との比較、の順に書いた。データは 2026-12-08 時点。</p>
-<div class="board"><div class="col"><h3>課題 1<br><span>機能要件と根拠法令の関係</span></h3><a class="chip mid" href="#u1a"><span>条文が改正されたら、どの要件を見直すか</span><b>候補出しには使える</b></a><a class="chip ng" href="#u1b"><span>この要件の根拠条文はどれか</span><b>単独では使えない</b></a><a class="chip ok" href="#u1c"><span>根拠条文が書かれていない要件はどれだけあるか</span><b>グラフで即答できる</b></a></div><div class="col"><h3>課題 2<br><span>制度改正が複数の事務に及ぼす影響</span></h3><a class="chip mid" href="#u2a"><span>戸籍法改正（氏名の振り仮名）で、どの仕様書の改定が要るか</span><b>法令だけでは足りない</b></a><a class="chip mid" href="#u2b"><span>住民基本台帳法施行令改正（旧氏の記載）で、どの仕様書の改定が要るか</span><b>法令だけでは足りない</b></a><a class="chip ok" href="#u2c"><span>この法律を改正すると、どの標準化対象事務に及ぶか</span><b>グラフで即答できる</b></a></div><div class="col"><h3>課題 3<br><span>仕様書の改定と過去の FAQ の有効性</span></h3><a class="chip ng" href="#u3a"><span>仕様書が改定されたとき、どの FAQ を見直すか</span><b>今の方法では使えない</b></a><a class="chip ok" href="#u3b"><span>新しい版で、どの FAQ が増えたか</span><b>グラフで即答できる</b></a><a class="chip ok" href="#u3c"><span>新しい版で、どの要件が修正されたか</span><b>グラフで即答できる</b></a></div><div class="col"><h3>課題 4<br><span>仕様書間の依存と整合</span></h3><a class="chip ok" href="#u4a"><span>この業務の仕様を変えたら、どこと調整が要るか</span><b>グラフで即答できる</b></a><a class="chip ok" href="#u4b"><span>連携仕様が、消えた要件を参照していないか</span><b>グラフで即答できる</b></a><a class="chip ok" href="#u4c"><span>連携は必須なのに、機能は任意になっていないか</span><b>グラフで即答できる</b></a><a class="chip ok" href="#u4d"><span>データ項目の定義や連携の記載が、業務間でそろっているか</span><b>点検リストとして使える</b></a></div></div>
-<div class="key"><span><i style="background:var(--g)"></i>そのまま使える</span><span><i style="background:var(--q)"></i>条件付き</span><span><i style="background:var(--c)"></i>使えない</span></div>
+<h1>標準化に本当に必要なのは、データ整理だった</h1>
+<p class="lede">標準仕様書 21 本の機能要件・FAQ・業務間連携をグラフDBに入れ、4 つの課題に 13 のユースケースを置いて確かめた。答えられたかどうかを分けたのは、検索の手法ではなく、要るデータが資料に構造として書かれていたかどうかだった。書かれていた 8 件はグラフですべて答えられ、書かれていなかった 5 件は、どの手法でも使える答えにならなかった。</p>
+<nav class="nav"><a href="#gaps">データ整理の課題</a><a href="#roles">グラフDBの役割</a><a href="#recs">提言</a><a href="#topic1">ユースケースの記録</a><a href="#caveats">注意点</a></nav>
+<div class="split"><div class="side yes"><h3><b>8/8</b>データが資料に構造として書かれていた</h3><p class="small">表の列・行として書かれていて、グラフの関係にそのまま移せたもの</p><a class="chip ok" href="#u1c"><span><b class="cid">U1C</b> 根拠条文が書かれていない要件はどれだけあるか</span><small>要るデータ: 要件本文中の条文番号（有無を数える）</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u2c"><span><b class="cid">U2C</b> この法律を改正すると、どの標準化対象事務に及ぶか</span><small>要るデータ: 政令の号と根拠法律の対応</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u3b"><span><b class="cid">U3B</b> 新しい版で、どの FAQ が増えたか</span><small>要るデータ: FAQ の版と質問</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u3c"><span><b class="cid">U3C</b> 新しい版で、どの要件が修正されたか</span><small>要るデータ: 版ごとの改定種別</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4a"><span><b class="cid">U4A</b> この業務の仕様を変えたら、どこと調整が要るか</span><small>要るデータ: 業務間の連携一覧</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4b"><span><b class="cid">U4B</b> 連携仕様が、消えた要件を参照していないか</span><small>要るデータ: 連携の関連箇所（機能ID）と要件の版</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4c"><span><b class="cid">U4C</b> 連携は必須なのに、機能は任意になっていないか</span><small>要るデータ: 連携の実装類型と要件の実装区分</small><b>グラフで即答できる</b></a><a class="chip ok" href="#u4d"><span><b class="cid">U4D</b> データ項目の定義や連携の記載が、業務間でそろっているか</span><small>要るデータ: 業務ごとの連携とデータ項目の定義</small><b>点検リストとして使える</b></a></div><div class="side no"><h3><b>0/5</b>書かれておらず、推定で補った</h3><p class="small">類似度による推定や文字列の一致で、関係を作るしかなかったもの</p><a class="chip mid" href="#u1a"><span><b class="cid">U1A</b> 条文が改正されたら、どの要件を見直すか</span><small>要るデータ: 要件ごとの根拠条文</small><b>候補出しには使える</b></a><a class="chip ng" href="#u1b"><span><b class="cid">U1B</b> この要件の根拠条文はどれか</span><small>要るデータ: 要件ごとの根拠条文</small><b>単独では使えない</b></a><a class="chip mid" href="#u2a"><span><b class="cid">U2A</b> 戸籍法改正（氏名の振り仮名）で、どの仕様書の改定が要るか</span><small>要るデータ: 「振り仮名」という概念と、それを扱う要件・項目の対応</small><b>法令だけでは足りない</b></a><a class="chip mid" href="#u2b"><span><b class="cid">U2B</b> 住民基本台帳法施行令改正（旧氏の記載）で、どの仕様書の改定が要るか</span><small>要るデータ: 「旧氏」という概念と、それを扱う要件・項目の対応</small><b>法令だけでは足りない</b></a><a class="chip ng" href="#u3a"><span><b class="cid">U3A</b> 仕様書が改定されたとき、どの FAQ を見直すか</span><small>要るデータ: FAQ が対象とする要件</small><b>今の方法では使えない</b></a></div></div>
+<div class="nav" style="margin-top:6px"><span class="small">色: ティール＝そのまま使える、灰＝条件付き、赤＝使えない。項目を押すと記録へ移る。</span></div>
 </div></header>
-<section class="band t1" id="topic1"><div class="wrap"><h2>課題 1: 機能要件と根拠法令の関係</h2><article class="uc" id="u1a">
+
+<section class="band alt" id="gaps"><div class="wrap">
+<h2>見つかったデータ整理の課題</h2>
+<p>検証の途中で、答えを妨げたのは資料の側の事情だった。多くは、資料をグラフに入れて照会して初めて数えられたもの。</p>
+<div class="scroll"><table class="gaps"><thead><tr><th>課題</th><th>実態（今回の資料で数えた）</th><th>効いたユースケース</th><th>整理の方向</th></tr></thead><tbody><tr><th scope="row">要件に根拠条文が書かれていない</th><td>最新版の要件 16,208 件のうち、法令名まで特定できる条文番号を書いたものは 257 件（1.6%）。「法第X条」「同法」のように法令名を確定できない書き方も 527 件ある</td><td class="nw">U1A・U1B・U2A・U2B</td><td>要件ごとに根拠条文（法令と条）を列で持つ</td></tr><tr><th scope="row">FAQ が対象の要件を書いていない</th><td>FAQ 757 件のうち、自分の仕様書の機能IDを書いたものは 10 件</td><td class="nw">U3A</td><td>FAQ ごとに対象の機能ID（または帳票・項目）を付ける</td></tr><tr><th scope="row">機能IDが版で大きく入れ替わる</th><td>全版に出てくるIDが最新版の要件数の 国民年金 2.1 倍、特定健診 1.8 倍、後期高齢 1.3 倍。振り直しか、削除と追加かを資料から区別できず、同じ要件を版をまたいで追えない</td><td class="nw">U3C・U3A</td><td>IDを不変にするか、版ごとの新旧対応表を付ける</td></tr><tr><th scope="row">様式が機械で読みにくい</th><td>全角の見出し（税務 第6.0版の「機能ＩＤ」）で指定都市向けの要件 120 件を読み落とした。ほかに先頭のゼロが落ちたID（国民年金・後期高齢・国保）、1 セルに複数のID、見え消し版の混在</td><td class="nw">U4B</td><td>1 セル 1 値・半角の見出しにそろえ、CSV や JSON も一緒に配る</td></tr><tr><th scope="row">同じ項目の定義が業務でそろっていない</th><td>2 業務以上に出てくる項目名 3,055 件のうち 433 件で型・桁数が違う（生年月日が DATE/10・X/8・X/7 など）</td><td class="nw">U4D・U2A・U2B</td><td>業務をまたぐ共通の項目辞書（概念ID）を作り、各業務の項目を結ぶ</td></tr><tr><th scope="row">連携の記載が片側だけ・参照切れ・区分の食い違い</th><td>片側にしか書かれていない連携 130 件、最新版に無い機能IDの参照 4 件、◎ の連携と任意の機能 62 件</td><td class="nw">U4B・U4C・U4D</td><td>版を出す前に、業務をまたぐ整合チェックを回す</td></tr><tr><th scope="row">仕様書の版とデータ要件の版の対応が書かれていない</th><td>仕様書（例: 住民記録 第6.1版）とデータ要件・連携要件（住民基本台帳 第4.2版）は別の版番号で改定され、どの組み合わせが対応するかが無い</td><td class="nw">U4A〜U4D</td><td>版の対応表を公開する</td></tr></tbody></table></div>
+</div></section>
+
+<section class="band" id="roles"><div class="wrap">
+<h2>グラフDBの役割は「答える道具」より「整理を進める道具」</h2>
+<p>推定に頼った 5 件では、グラフで候補の法令を絞っても根拠条文の推定 1 位は抜き取り 40 件中 2 件しか妥当でなく、FAQ の見直しは大きく変わった 19 件のうち 1 件しか当たらなかった。無いデータは、グラフでも作れない。一方で、グラフは次の 3 つの役割を果たした。</p>
+<div class="roles"><div class="role"><h3>整理されたデータなら、即答する</h3><p>連携・版・政令の号のように表として書かれていたものは、Cypher 1 本で漏れなく出た。住基の仕様を変えたら調整が要る 24 業務（RAG は 0 業務）、住基法が及ぶ政令の 4 号（RAG は 2 号）。MDエージェントも多くは正解したが、句点の違いや 1 セルに並んだIDで漏れた。</p><p class="small">根拠: U4A・U2C・U3B・U3C</p></div><div class="role"><h3>整理の不足を見つける点検器になる</h3><p>この報告の「データ整理の課題」の数字は、ほとんどがグラフへの照会で出したもの。条文番号の記載率 1.6%、参照切れ 4 件、区分の食い違い 62 件、型・桁数の割れ 433 件。版が出るたびに回せば、整理の進み具合を測れる。</p><p class="small">根拠: U1C・U4B・U4C・U4D</p></div><div class="role"><h3>整理の受け皿と設計図になる</h3><p>グラフのスキーマは「何を整理すればよいか」をそのまま示す。根拠条文の列があれば要件 → 条文の関係に直結し、U1A・U1B は推定なしで即答になる。FAQ に機能IDがあれば U3A は照会 1 本になる。共通の項目辞書があれば、改正 → 概念 → 項目 → 業務 → 仕様書と一本でたどれる。</p><p class="small">根拠: U1A・U1B・U2A・U2B・U3A</p></div></div>
+</div></section>
+
+<section class="band alt" id="recs"><div class="wrap">
+<h2>提言: 整理する順番</h2>
+<ol class="recs">
+<li><b>整合チェックを、版を出す前の工程に入れる。</b>参照切れ・区分の食い違い・片側だけの連携は、グラフへの照会で機械的に見つかる。今ある資料のまま、すぐ始められる。指摘を外に出す前に、数件は原本で確かめる（今回もそれで抽出漏れが見つかった）。</li>
+<li><b>機能要件一覧に「根拠条文」の列を設ける。</b>法令ID と条で書けば、そのまま要件 → 条文の関係になり、条文改正からの逆引き（U1A）が推定なしで即答になる。明示引用だけだと正解 34 件のうち 8 件しか拾えず、推定で補っても誤りが半分を超えた。</li>
+<li><b>機能IDを版で変えない。変えるなら新旧対応表を付ける。</b>改定の追跡と、FAQ・連携からの参照の前提になる。</li>
+<li><b>業務をまたぐ共通の項目辞書を作る。</b>「旧氏」「振り仮名」のような概念に ID を振り、各業務のデータ項目と要件を結ぶ。制度改正の影響は法令の参照より項目を伝って広がった（旧氏は項目の経路を足して初めて正解 5 本すべてを拾え、振り仮名は 9 本のうち 3 本どまり）。</li>
+<li><b>FAQ に対象の機能IDを付ける。</b>今は自分の仕様書の機能IDを書いた FAQ が 10 件で、改定のたびに見直す FAQ を絞り込めない。</li>
+<li><b>様式を機械で読める形にそろえる。</b>1 セル 1 値、半角の見出し、版の対応表。Excel と一緒に CSV や JSON を配る。</li>
+</ol>
+</div></section>
+
+<section class="band"><div class="wrap"><h2>付録: ユースケースの記録</h2><p>各ユースケースは、場面 → グラフでたどる道 → グラフの答え → 確かめ方（正解の作り方）→ 他の方式との比較、の順に書いた。結果は「正解 N 件のうち M 件」で示す。</p></div></section>
+<section class="band t1" id="topic1"><div class="wrap"><h3 class="th">課題 1: 機能要件と根拠法令の関係</h3><article class="uc" id="u1a">
 <header><span class="id">U1A</span><h3>条文が改正されたら、どの要件を見直すか</h3><span class="v mid">候補出しには使える</span></header>
 <dl>
 <dt>場面</dt><dd>住民票の記載事項を定める住民基本台帳法第7条が改正された。標準仕様書の担当者として、最新版の機能要件のうち見直しが要るものを洗い出したい。</dd>
@@ -88,7 +116,7 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);fon
 <div class="scroll"><table class="res"><tbody></tbody></table></div>
 <details><summary>仕様書ごとの内訳</summary><div class="scroll"><table class="mini"><thead><tr><th>仕様書</th><th class="n">要件数</th><th class="n">引用あり</th><th class="n">割合</th></tr></thead><tbody><tr><td>選挙人名簿管理</td><td class="n">704</td><td class="n">64</td><td class="n">9.1%</td></tr><tr><td>住民記録</td><td class="n">530</td><td class="n">39</td><td class="n">7.4%</td></tr><tr><td>戸籍附票</td><td class="n">265</td><td class="n">18</td><td class="n">6.8%</td></tr><tr><td>国民年金</td><td class="n">419</td><td class="n">15</td><td class="n">3.6%</td></tr><tr><td>戸籍情報</td><td class="n">639</td><td class="n">10</td><td class="n">1.6%</td></tr><tr><td>生活保護</td><td class="n">1,871</td><td class="n">28</td><td class="n">1.5%</td></tr><tr><td>障害者福祉</td><td class="n">1,442</td><td class="n">21</td><td class="n">1.5%</td></tr><tr><td>児童扶養手当</td><td class="n">504</td><td class="n">7</td><td class="n">1.4%</td></tr><tr><td>介護保険</td><td class="n">1,431</td><td class="n">14</td><td class="n">1.0%</td></tr><tr><td>税務</td><td class="n">2,643</td><td class="n">24</td><td class="n">0.9%</td></tr><tr><td>児童手当</td><td class="n">406</td><td class="n">2</td><td class="n">0.5%</td></tr><tr><td>印鑑登録</td><td class="n">259</td><td class="n">1</td><td class="n">0.4%</td></tr><tr><td>国民健康保険</td><td class="n">2,706</td><td class="n">12</td><td class="n">0.4%</td></tr><tr><td>健康管理</td><td class="n">589</td><td class="n">2</td><td class="n">0.3%</td></tr><tr><td>後期高齢支援</td><td class="n">445</td><td class="n">0</td><td class="n">0.0%</td></tr><tr><td>子ども・子育て支援</td><td class="n">679</td><td class="n">0</td><td class="n">0.0%</td></tr><tr><td>人口動態調査事務</td><td class="n">313</td><td class="n">0</td><td class="n">0.0%</td></tr><tr><td>火葬等許可事務</td><td class="n">75</td><td class="n">0</td><td class="n">0.0%</td></tr><tr><td>特定健診等</td><td class="n">288</td><td class="n">0</td><td class="n">0.0%</td></tr></tbody></table></div></details>
 <p class="lesson">要件から根拠条文を引ける仕組みは、今の仕様書の書き方ではほとんど成り立たない。課題 1 を進めるには、仕様書側に根拠条文の列が要る。</p>
-</article></div></section><section class="band t2" id="topic2"><div class="wrap"><h2>課題 2: 制度改正が複数の事務に及ぼす影響</h2><article class="uc" id="u2a">
+</article></div></section><section class="band t2" id="topic2"><div class="wrap"><h3 class="th">課題 2: 制度改正が複数の事務に及ぼす影響</h3><article class="uc" id="u2a">
 <header><span class="id">U2A</span><h3>戸籍法改正（氏名の振り仮名）で、どの仕様書の改定が要るか</h3><span class="v mid">法令だけでは足りない</span></header>
 <dl>
 <dt>場面</dt><dd>戸籍法改正が公布された。各府省の仕様書担当として、「振り仮名」の扱いを変える必要がある仕様書を改正の時点で洗い出したい。</dd>
@@ -121,7 +149,7 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);fon
 <div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 4 件のうち <b>4</b> 件</td></tr><tr><th scope="row">RAG（上位10行）</th><td class="m"><span class="bar"><i style="width:50%"></i></span></td><td>正解 4 件のうち <b>2</b> 件</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 4 件のうち <b>4</b> 件</td></tr></tbody></table></div>
 
 <p class="lesson">RAG は政令の表の行を半分しか拾えなかった。1 本の法律が 4 つの号にまたがるので、行を検索するだけでは「すべて」に届かない。</p>
-</article></div></section><section class="band t3" id="topic3"><div class="wrap"><h2>課題 3: 仕様書の改定と過去の FAQ の有効性</h2><article class="uc" id="u3a">
+</article></div></section><section class="band t3" id="topic3"><div class="wrap"><h3 class="th">課題 3: 仕様書の改定と過去の FAQ の有効性</h3><article class="uc" id="u3a">
 <header><span class="id">U3A</span><h3>仕様書が改定されたとき、どの FAQ を見直すか</h3><span class="v ng">今の方法では使えない</span></header>
 <dl>
 <dt>場面</dt><dd>税務システム標準仕様書が第4.1版から第5.0版に改定された。FAQ はまだ第4.1版のまま。FAQ の担当として、見直しが要る FAQ を先に絞り込みたい。</dd>
@@ -154,7 +182,7 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);fon
 <div class="scroll"><table class="res"><tbody><tr><th scope="row">グラフ</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 23 件のうち <b>23</b> 件</td></tr><tr><th scope="row">RAG（上位10行）</th><td class="m"><span class="bar"><i style="width:0%"></i></span></td><td>正解 23 件のうち 0 件（答えを出せず）</td></tr><tr><th scope="row">MDエージェント</th><td class="m"><span class="bar"><i style="width:100%"></i></span></td><td>正解 23 件のうち <b>23</b> 件</td></tr></tbody></table></div>
 
 <p class="lesson">版ごとの改定種別を関係に持たせてあるので一覧は一発で出る。ただし版で機能IDを振り直す仕様書（国民年金・税務など）では追跡が切れる。</p>
-</article></div></section><section class="band t4" id="topic4"><div class="wrap"><h2>課題 4: 仕様書間の依存と整合</h2><article class="uc" id="u4a">
+</article></div></section><section class="band t4" id="topic4"><div class="wrap"><h3 class="th">課題 4: 仕様書間の依存と整合</h3><article class="uc" id="u4a">
 <header><span class="id">U4A</span><h3>この業務の仕様を変えたら、どこと調整が要るか</h3><span class="v ok">グラフで即答できる</span></header>
 <dl>
 <dt>場面</dt><dd>住民記録システム標準仕様書（住民基本台帳）の改定を検討している。データを受け取っている業務の担当と調整したい。</dd>
@@ -199,20 +227,16 @@ details{margin-top:10px;font-size:14px}summary{cursor:pointer;color:var(--g);fon
 
 <p class="lesson">意味の同じ項目をまとめる辞書があれば、本当の食い違いだけに絞れる。</p>
 </article></div></section>
-<section class="band t2" id="next"><div class="wrap">
-<h2>今後に向けて</h2>
-<ol class="next">
-<li><b>突き合わせは、版が出るたびに回す。</b>課題 4 の照合は推定を含まないので、仕様書やデータ要件の新しい版ごとに回し、前回との差分だけを見る。ただし U4B で分かったとおり、答えは抽出の正しさ次第。指摘を外に出す前に、数件は元の Excel で確かめる。</li>
-<li><b>根拠条文は、推定より仕様書に書いてもらう。</b>条文番号を書いた要件は全体の 2% 未満で、番号の無い要件の大半は根拠条文を持たない一般機能。要件を「法定の手続・記載事項」と「一般機能」に分け、前者だけ候補を出して人が確定する。本筋は機能要件一覧に根拠条文の列を設けること。</li>
-<li><b>改正の影響は「概念」を軸にたどる。</b>旧氏・振り仮名は、法令の参照ではなく住民情報のデータ項目を伝って広がった。概念のノードに法令の定義語・データ項目・要件を結び、改正 → 項目 → 受け取る業務 → 仕様書と一本でたどれるようにする。正解は改定概要・新旧対照から実際の改定として作り直す。</li>
-<li><b>FAQ は種類を分け、食い違いで判定する。</b>方針・運用の FAQ と個別機能の FAQ を分け、後者だけを要件に結ぶ。古さは「結んだ要件が変わったか」ではなく、新しい版の本文と回答が食い違うかを LLM に判定させる。</li>
-<li><b>版をまたいで要件をつなぎ、本文も版ごとに持つ。</b>機能IDを版で振り直す仕様書がある。全角の見出しのような表記の揺れで抽出が漏れたので、版ごとの件数の急な増減を検知するチェックも入れる。</li>
-<li><b>正解を抽出から独立させる。</b>グラフの答えと正解が同じ抽出から作られている問いがある。業務担当者に要件と根拠条文の対応を 50 件ほど付けてもらう、原本で抜き取り確認する、を評価の前提にする。</li>
-</ol>
+
+<section class="band alt" id="caveats"><div class="wrap">
+<h2>注意点</h2>
+<ul class="recs">
+<li>「データが書かれていたか」の分類は、今回の資料と抽出の範囲での判断。国民健康保険の機能要件は第1.7版だけ、文部科学省の 2 本（就学）は取得していない。</li>
+<li>グラフで即答したユースケースの正解は、グラフと同じ抽出結果から別のコードで数えたものが多い。抽出の誤りは両方に入るので、元の Excel での抜き取り確認（U4B・U4C）を併せて読む。</li>
+<li>改正の影響（U2A・U2B）の正解は「後の版で概念語を含む要件が変わった仕様書」という近似で、改正が原因だったかは確かめていない。</li>
+<li>比べた方式: グラフ（Neo4j を Cypher でたどる）、全文検索・RAG（要件や表の行を文字の一致で検索し、上位の行から答えを読む）、MDエージェント（Sonnet が Markdown に書き出した仕様書と条文を grep しながら答える）。</li>
+</ul>
+<p class="small">データは 2026-12-08 時点。生成元: scripts/verify_std.py → scripts/build_page_std.py。詳細と再現手順は docs/standardization.md。</p>
 </div></section>
-<section class="band"><div class="wrap">
-<h2>比べた方式</h2>
-<p><b>グラフ</b>: Neo4j に入れた関係を Cypher でたどる。<b>全文検索・RAG</b>: 要件や表の行を文字の一致で検索し、上位の行から答えを読む。<b>MDエージェント</b>: Sonnet が Markdown に書き出した仕様書と条文を grep しながら答える（グラフは使わない）。</p>
-<p class="small">生成元: scripts/verify_std.py → scripts/build_page_std.py。詳細と再現手順は docs/standardization.md。</p>
-</div></section>
+<script>{for(const t of document.querySelectorAll('table.gaps')){const h=[...t.tHead.rows[0].cells].map(c=>c.textContent);for(const r of t.tBodies[0].rows)[...r.cells].forEach((c,i)=>{if(i)c.dataset.l=h[i]})}}</script>
 </body></html>

@@ -1,4 +1,5 @@
-"""標準化調査のレポートページ (results/std_report.html) を、課題別ユースケースの検証結果から生成する.
+"""標準化調査の報告書ページ (results/std_report.html)。「標準化に本当に必要なのは、データ整理だった」の視点で、
+課題別ユースケースの検証結果とグラフDBの有用性をつなげる.
 
 数値と文章の材料はすべて results/std_verification.json（scripts/verify_std.py の出力）から埋め込む。
 usage: python scripts/build_page_std.py
@@ -12,6 +13,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 V = json.loads((ROOT / "results" / "std_verification.json").read_text())
+S = json.loads((ROOT / "results" / "std_summary.json").read_text())
+L = json.loads((ROOT / "graph_std_layer.json").read_text())
 UC = V["usecases"]
 TOPICS = {int(k): v for k, v in V["topics"].items()}
 VERDICT = {"グラフで即答できる": "ok", "点検リストとして使える": "ok", "候補出しには使える": "mid",
@@ -76,90 +79,206 @@ def card(u: dict) -> str:
 </article>"""
 
 
-board = "".join(
-    f'<div class="col"><h3>課題 {t}<br><span>{E(name)}</span></h3>' +
-    "".join(f'<a class="chip {VERDICT.get(u["verdict"], "mid")}" href="#{u["id"].lower()}"><span>{E(u["title"])}</span><b>{E(u["verdict"])}</b></a>'
-            for u in UC if u["topic"] == t) + "</div>" for t, name in TOPICS.items())
+import re  # noqa: E402
+from collections import defaultdict  # noqa: E402
+
+U = {u["id"]: u for u in UC}
+
+
+def mm(uid: str, name_part: str) -> dict:
+    return next(m for m in U[uid]["methods"] if name_part in m["name"])
+
+
+# ---------------------------------------------------------------- データ整理の状態を数える（すべて抽出結果から）
+cov = S["s1_coverage"]
+req_total = sum(r["要件数"] for r in cov)
+req_cited = sum(r["明示引用あり"] for r in cov)
+latest = {x["spec_id"]: x["versions"][-1] for x in L["specs"] if x["versions"]}
+ids_all, ids_latest = defaultdict(set), defaultdict(set)
+for v in L["req_versions"]:
+    ids_all[v["spec_id"]].add(v["uid"])
+    if v["version"] == latest.get(v["spec_id"]):
+        ids_latest[v["spec_id"]].add(v["uid"])
+SHORT = {"nenkin": "国民年金", "kenshin": "特定健診", "kouki": "後期高齢", "zeimu": "税務"}
+renum = sorted(((k, len(ids_all[k]) / len(ids_latest[k])) for k in ids_all if ids_latest[k] and len(ids_all[k]) / len(ids_latest[k]) > 1.2),
+               key=lambda x: -x[1])
+own_ids = {(r["spec_id"], r["req_id"]) for r in L["requirements"]}
+faq_ref = sum(1 for f in L["faqs"] if any((f["spec_id"], m) in own_ids for m in re.findall(r"\d{7}", f["question"] + f["answer"])))
+one = {r["状態"]: r["連携数"] for r in S["s4_one_sided"]}
+di = S["s4_dataitem"]
+ref_miss = sum(r["機能ID数"] for r in S["s4_ref_mismatch"])
+
+# 各ユースケースが必要としたデータと、それが資料に構造として書かれていたか
+NEED = {
+    "U1A": ("要件ごとの根拠条文", False), "U1B": ("要件ごとの根拠条文", False), "U1C": ("要件本文中の条文番号（有無を数える）", True),
+    "U2A": ("「振り仮名」という概念と、それを扱う要件・項目の対応", False), "U2B": ("「旧氏」という概念と、それを扱う要件・項目の対応", False),
+    "U2C": ("政令の号と根拠法律の対応", True), "U3A": ("FAQ が対象とする要件", False), "U3B": ("FAQ の版と質問", True),
+    "U3C": ("版ごとの改定種別", True), "U4A": ("業務間の連携一覧", True), "U4B": ("連携の関連箇所（機能ID）と要件の版", True),
+    "U4C": ("連携の実装類型と要件の実装区分", True), "U4D": ("業務ごとの連携とデータ項目の定義", True),
+}
+structured = [u for u in UC if NEED[u["id"]][1]]
+missing = [u for u in UC if not NEED[u["id"]][1]]
+
+
+def chip(u: dict) -> str:
+    return (f'<a class="chip {VERDICT.get(u["verdict"], "mid")}" href="#{u["id"].lower()}"><span><b class="cid">{u["id"]}</b> {E(u["title"])}</span>'
+            f'<small>要るデータ: {E(NEED[u["id"]][0])}</small><b>{E(u["verdict"])}</b></a>')
+
+
+ok_s = sum(1 for u in structured if VERDICT.get(u["verdict"]) == "ok")
+ok_m = sum(1 for u in missing if VERDICT.get(u["verdict"]) == "ok")
+split = (f'<div class="split"><div class="side yes"><h3><b>{ok_s}/{len(structured)}</b>データが資料に構造として書かれていた</h3>'
+         f'<p class="small">表の列・行として書かれていて、グラフの関係にそのまま移せたもの</p>{"".join(chip(u) for u in structured)}</div>'
+         f'<div class="side no"><h3><b>{ok_m}/{len(missing)}</b>書かれておらず、推定で補った</h3>'
+         f'<p class="small">類似度による推定や文字列の一致で、関係を作るしかなかったもの</p>{"".join(chip(u) for u in missing)}</div></div>')
+
+u1a_exp, u1a_all = mm("U1A", "明示引用のみ"), mm("U1A", "明示＋推定")
+u3a = mm("U3A", "1位")
+u2a, u2b = mm("U2A", "両方の和"), mm("U2B", "両方の和")
+GAPS = [
+    ("要件に根拠条文が書かれていない",
+     f"最新版の要件 {req_total:,} 件のうち、法令名まで特定できる条文番号を書いたものは {req_cited} 件（{req_cited / req_total * 100:.1f}%）。「法第X条」「同法」のように法令名を確定できない書き方も 527 件ある",
+     "U1A・U1B・U2A・U2B", "要件ごとに根拠条文（法令と条）を列で持つ"),
+    ("FAQ が対象の要件を書いていない",
+     f"FAQ {len(L['faqs'])} 件のうち、自分の仕様書の機能IDを書いたものは {faq_ref} 件",
+     "U3A", "FAQ ごとに対象の機能ID（または帳票・項目）を付ける"),
+    ("機能IDが版で大きく入れ替わる",
+     "全版に出てくるIDが最新版の要件数の " + "、".join(f"{SHORT.get(k, k)} {r:.1f} 倍" for k, r in renum) + "。振り直しか、削除と追加かを資料から区別できず、同じ要件を版をまたいで追えない",
+     "U3C・U3A", "IDを不変にするか、版ごとの新旧対応表を付ける"),
+    ("様式が機械で読みにくい",
+     "全角の見出し（税務 第6.0版の「機能ＩＤ」）で指定都市向けの要件 120 件を読み落とした。ほかに先頭のゼロが落ちたID（国民年金・後期高齢・国保）、1 セルに複数のID、見え消し版の混在",
+     "U4B", "1 セル 1 値・半角の見出しにそろえ、CSV や JSON も一緒に配る"),
+    ("同じ項目の定義が業務でそろっていない",
+     f"2 業務以上に出てくる項目名 {di['shared']:,} 件のうち {di['incons']} 件で型・桁数が違う（生年月日が DATE/10・X/8・X/7 など）",
+     "U4D・U2A・U2B", "業務をまたぐ共通の項目辞書（概念ID）を作り、各業務の項目を結ぶ"),
+    ("連携の記載が片側だけ・参照切れ・区分の食い違い",
+     f"片側にしか書かれていない連携 {one.get('受取側のみ', 0) + one.get('提供側のみ', 0)} 件、最新版に無い機能IDの参照 {ref_miss} 件、◎ の連携と任意の機能 {S['s4_impl_mismatch']} 件",
+     "U4B・U4C・U4D", "版を出す前に、業務をまたぐ整合チェックを回す"),
+    ("仕様書の版とデータ要件の版の対応が書かれていない",
+     "仕様書（例: 住民記録 第6.1版）とデータ要件・連携要件（住民基本台帳 第4.2版）は別の版番号で改定され、どの組み合わせが対応するかが無い",
+     "U4A〜U4D", "版の対応表を公開する"),
+]
+gap_rows = "".join(f'<tr><th scope="row">{E(a)}</th><td>{E(b)}</td><td class="nw">{E(c)}</td><td>{E(d)}</td></tr>' for a, b, c, d in GAPS)
+
+ROLES = [
+    ("整理されたデータなら、即答する",
+     f"連携・版・政令の号のように表として書かれていたものは、Cypher 1 本で漏れなく出た。住基の仕様を変えたら調整が要る {mm('U4A', 'グラフ')['found']} 業務（RAG は {mm('U4A', 'RAG')['correct']} 業務）、"
+     f"住基法が及ぶ政令の {mm('U2C', 'グラフ')['found']} 号（RAG は {mm('U2C', 'RAG')['correct']} 号）。MDエージェントも多くは正解したが、句点の違いや 1 セルに並んだIDで漏れた。",
+     "U4A・U2C・U3B・U3C"),
+    ("整理の不足を見つける点検器になる",
+     f"この報告の「データ整理の課題」の数字は、ほとんどがグラフへの照会で出したもの。条文番号の記載率 {req_cited / req_total * 100:.1f}%、参照切れ {ref_miss} 件、区分の食い違い {S['s4_impl_mismatch']} 件、"
+     f"型・桁数の割れ {di['incons']} 件。版が出るたびに回せば、整理の進み具合を測れる。",
+     "U1C・U4B・U4C・U4D"),
+    ("整理の受け皿と設計図になる",
+     "グラフのスキーマは「何を整理すればよいか」をそのまま示す。根拠条文の列があれば要件 → 条文の関係に直結し、U1A・U1B は推定なしで即答になる。"
+     "FAQ に機能IDがあれば U3A は照会 1 本になる。共通の項目辞書があれば、改正 → 概念 → 項目 → 業務 → 仕様書と一本でたどれる。",
+     "U1A・U1B・U2A・U2B・U3A"),
+]
+role_cards = "".join(f'<div class="role"><h3>{E(a)}</h3><p>{E(b)}</p><p class="small">根拠: {E(c)}</p></div>' for a, b, c in ROLES)
+
 sections = "".join(
-    f'<section class="band t{t}" id="topic{t}"><div class="wrap"><h2>課題 {t}: {E(name)}</h2>'
+    f'<section class="band t{t}" id="topic{t}"><div class="wrap"><h3 class="th">課題 {t}: {E(name)}</h3>'
     + "".join(card(u) for u in UC if u["topic"] == t) + "</div></section>" for t, name in TOPICS.items())
-n_ok = sum(1 for u in UC if VERDICT.get(u["verdict"]) == "ok")
 
 HTML = f"""<!DOCTYPE html>
 <html lang="ja"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>標準仕様書グラフ検証</title>
-<meta name="claude:search" content="自治体システム標準化の標準仕様書（機能要件・FAQ・データ要件と連携要件）を法令グラフに重ね、4 つの課題ごとに具体的な業務の場面を置いてグラフDBで答えを出し、正解や元の資料と照らして確かめた検証レポート。課題別の判定ボードと、ユースケースごとの場面・たどる道・答え・確かめ方・方式比較を並べた技術レポート。">
+<title>標準化とデータ整理</title>
+<meta name="claude:search" content="自治体システム標準化の標準仕様書・FAQ・データ要件と連携要件をグラフDBに入れて 13 のユースケースで検証した報告書。答えられたかどうかを分けたのは検索の手法ではなく、資料にデータが構造として書かれていたかどうかだった、という結論と、見つかったデータ整理の課題、グラフDBの役割、整理の優先順位を並べた。">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@600;800&family=Noto+Sans+JP:wght@400;700;900&display=swap" rel="stylesheet">
 <style>
-/* VOICE work: 検証の記録。結論を先に、各ユースケースは同じ型で
-   IDEA 新聞の図解面の「判定表」。課題ごとの列に、ユースケースの判定を並べる
-   PICTURE 4 列の判定ボード（ユースケース {len(UC)} 件、色で判定）
+/* VOICE work: 関係者向けの報告書。結論を先に、根拠は数字で
+   IDEA 新聞の図解面。見出しが発見で、その下に「分かれ目」を見せる図
+   PICTURE 13 のユースケースを「データが書かれていたか」で左右に分けた判定図。左は全部使える、右は全部使えない
    COLOUR 淡いピンクの地、墨、ティール＝使える、灰＝条件付き、クラレット＝使えない
    TYPE Libre Franklin 800 + Noto Sans JP
-   LAYOUT 見出しと結論の下に判定ボード、続いて課題ごとの帯にユースケースのカード。スマホは 1 列 */
+   LAYOUT 見出しと結論、その下に左右の判定図。続いて課題の表、グラフDBの 3 つの役割、提言、付録のユースケース。スマホは 1 列 */
 :root{{color-scheme:light dark;--bg:light-dark(#ffe3dc,#1c1512);--card:light-dark(#fff6f3,#261c18);--ink:light-dark(#1a1817,#f4e9e4);--mute:light-dark(#5e5350,#b9aaa4);--rule:light-dark(#e9bcb0,#4a3a34);--g:light-dark(#0d7680,#3fb5bf);--c:light-dark(#990f3d,#f06a92);--q:light-dark(#8a7a74,#9d8b84)}}
 :root[data-theme=light]{{color-scheme:light}}:root[data-theme=dark]{{color-scheme:dark}}
 *{{box-sizing:border-box;min-width:0}}
-body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}}
+body{{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip}}
 .band{{padding:clamp(28px,4vw,56px) max(5vw,16px)}}.wrap{{max-width:1240px;margin:0 auto}}
 h1,h2,h3{{font-family:"Libre Franklin","Noto Sans JP",sans-serif;font-weight:800;line-height:1.2;text-wrap:balance;margin:0}}
-h1{{font-size:clamp(28px,3.6vw,44px);font-weight:900;max-width:22em}}h2{{font-size:clamp(22px,2.4vw,30px);margin-bottom:18px}}h3{{font-size:18px}}
-p{{margin:0 0 10px;max-width:70ch}}.lede{{font-size:18px;margin:14px 0 6px}}.small{{font-size:14px;color:var(--mute)}}
-.board{{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;margin-top:26px}}
-.col h3{{font-size:16px;border-top:3px solid var(--ink);padding-top:8px;margin-bottom:8px}}.col h3 span{{font-weight:400;font-size:14px;color:var(--mute)}}
-.chip{{display:block;text-decoration:none;color:var(--ink);background:var(--card);border-left:6px solid var(--q);padding:9px 10px;margin-bottom:8px;min-height:44px}}
-.chip span{{display:block;font-size:14px;line-height:1.45}}.chip b{{display:block;font-size:13px;margin-top:3px}}
-.chip.ok{{border-color:var(--g)}}.chip.ok b{{color:var(--g)}}.chip.ng{{border-color:var(--c)}}.chip.ng b{{color:var(--c)}}.chip.mid b{{color:var(--mute)}}
-.key{{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin-top:6px}}.key i{{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px}}
-.t2,.t4{{background:var(--card)}}.t2 .uc,.t4 .uc{{background:var(--bg)}}
+h1{{font-size:clamp(32px,4.4vw,52px);font-weight:900;max-width:16em}}h2{{font-size:clamp(22px,2.4vw,30px);margin-bottom:14px}}h3{{font-size:18px}}
+p{{margin:0 0 10px;max-width:70ch}}.lede{{font-size:18px;margin:16px 0 8px;max-width:62ch}}.small{{font-size:14px;color:var(--mute)}}
+.nav{{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:12px;font-size:15px}}.nav a{{color:var(--ink);text-decoration:none;border-bottom:2px solid var(--g);padding:8px 0}}
+.split{{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(16px,3vw,36px);margin-top:26px}}
+.side{{border-top:4px solid var(--g);padding-top:10px}}.side.no{{border-color:var(--c)}}
+.side h3{{display:flex;align-items:baseline;gap:12px;font-size:18px}}.side h3 b{{font:900 clamp(34px,4vw,46px)/1 "Libre Franklin";color:var(--g)}}.side.no h3 b{{color:var(--c)}}
+.chip{{display:block;text-decoration:none;color:var(--ink);background:var(--card);border-left:6px solid var(--q);padding:8px 10px;margin-bottom:8px}}
+.chip span{{display:block;font-size:15px;line-height:1.45}}.chip small{{display:block;font-size:13px;color:var(--mute)}}.chip>b{{display:block;font-size:13px}}.cid{{color:var(--mute);font-family:"Libre Franklin"}}
+.chip.ok{{border-color:var(--g)}}.chip.ok>b{{color:var(--g)}}.chip.ng{{border-color:var(--c)}}.chip.ng>b{{color:var(--c)}}.chip.mid>b{{color:var(--mute)}}
+.alt{{background:var(--card)}}.alt .uc,.t2 .uc,.t4 .uc{{background:var(--bg)}}.t2,.t4{{background:var(--card)}}
+table{{border-collapse:collapse;width:100%;font-size:15px}}th,td{{text-align:left;padding:8px;border-bottom:1px solid var(--rule);vertical-align:top}}
+thead th{{font-size:13px;color:var(--mute);border-bottom:1px solid var(--ink)}}tbody th{{font-weight:700}}.nw{{white-space:nowrap}}
+.roles{{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(16px,3vw,32px)}}.role{{border-top:3px solid var(--g);padding-top:10px}}.role p{{font-size:15px}}
+.recs{{padding-left:1.3em;margin:0}}.recs li{{margin-bottom:10px;max-width:80ch}}
 .uc{{background:var(--card);padding:18px 20px 14px;margin-bottom:22px;border-top:3px solid var(--ink)}}
 .uc header{{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px;margin-bottom:10px}}
-.uc .id{{font:800 14px "Libre Franklin";color:var(--mute)}}.uc h3{{font-size:20px;flex:1 1 16em}}
+.uc .id{{font:800 14px "Libre Franklin";color:var(--mute)}}.uc h3{{font-size:19px;flex:1 1 16em}}.th{{font-size:22px;margin-bottom:14px}}
 .v{{font-size:13px;font-weight:700;padding:2px 10px;color:#fff;white-space:nowrap}}.v.ok{{background:var(--g)}}.v.mid{{background:var(--q)}}.v.ng{{background:var(--c)}}
-dl{{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 16px;margin:0 0 12px}}dt{{font-size:14px;color:var(--mute);font-weight:700}}dd{{margin:0;max-width:72ch}}
-dd.path{{font-size:14px}}
-table{{border-collapse:collapse;width:100%;font-size:15px}}th,td{{text-align:left;padding:7px 8px;border-bottom:1px solid var(--rule);vertical-align:middle}}
-table.res th{{font-weight:400;width:38%}}td.m{{width:22%}}
+dl{{display:grid;grid-template-columns:9em minmax(0,1fr);gap:6px 16px;margin:0 0 12px}}dt{{font-size:14px;color:var(--mute);font-weight:700}}dd{{margin:0;max-width:72ch}}dd.path{{font-size:14px}}
+table.res th{{font-weight:400;width:38%}}td.m{{width:22%;vertical-align:middle}}
 .bar{{display:block;height:10px;background:color-mix(in srgb,var(--q) 25%,transparent)}}.bar i{{display:block;height:100%;background:var(--g)}}
 .mini td,.mini th{{font-size:14px;padding:4px 8px}}.n{{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}}
 .ex{{font-size:14px;margin:10px 0 0;padding-left:10px;border-left:2px solid var(--rule);max-width:none}}
-details{{margin-top:10px;font-size:14px}}summary{{cursor:pointer;color:var(--g);font-weight:700;padding:6px 0}}
-.spot{{margin:6px 0;padding-left:1.2em}}.spot li{{margin-bottom:4px}}
-.lesson{{margin:14px 0 0;padding:10px 12px;background:color-mix(in srgb,var(--g) 12%,transparent);max-width:none}}
-.lesson::before{{content:"分かったこと　";font-weight:700}}
-.next{{padding-left:1.3em;margin:0}}.next li{{margin-bottom:12px;max-width:78ch}}
+details{{margin-top:10px;font-size:14px}}summary{{cursor:pointer;color:var(--g);font-weight:700;padding:6px 0}}.spot{{margin:6px 0;padding-left:1.2em}}
+.lesson{{margin:14px 0 0;padding:10px 12px;background:color-mix(in srgb,var(--g) 12%,transparent);max-width:none}}.lesson::before{{content:"分かったこと　";font-weight:700}}
 .scroll{{overflow-x:auto}}html{{scroll-padding-top:12px}}
-@media(max-width:900px){{.board{{grid-template-columns:repeat(2,minmax(0,1fr))}}}}
-@media(max-width:600px){{.board{{grid-template-columns:minmax(0,1fr)}}dl{{grid-template-columns:minmax(0,1fr)}}dt{{margin-top:4px}}table.res th{{width:auto}}td.m{{display:none}}table{{font-size:14px}}}}
+@media(max-width:900px){{.roles{{grid-template-columns:minmax(0,1fr)}}}}
+@media(max-width:700px){{.split{{grid-template-columns:minmax(0,1fr)}}}}
+@media(max-width:600px){{dl{{grid-template-columns:minmax(0,1fr)}}table.res th{{width:auto}}td.m{{display:none}}table{{font-size:14px}}.nw{{white-space:normal}}
+.gaps thead{{display:none}}.gaps tr{{display:grid;padding:8px 0;border-bottom:1px solid var(--rule)}}.gaps th,.gaps td{{border:0;padding:2px 0}}.gaps td::before{{content:attr(data-l);display:block;font-size:12px;color:var(--mute)}}}}
 </style></head><body>
 
 <header class="band"><div class="wrap">
-<h1>課題ごとに実務の場面を置いて確かめると、グラフで解けたのは「数え上げ」と「突き合わせ」だった</h1>
-<p class="lede">標準仕様書 21 本の機能要件・FAQ・業務間の連携を法令グラフに重ね、4 つの課題に {len(UC)} 件のユースケースを置いた。グラフでそのまま答えられたのは {n_ok} 件。根拠条文の推定と、古くなった FAQ の検出は、今の方法では使えなかった。</p>
-<p class="small">各ユースケースは、場面 → グラフでたどる道 → グラフの答え → 確かめ方（正解の作り方）→ 他の方式との比較、の順に書いた。データは 2026-12-08 時点。</p>
-<div class="board">{board}</div>
-<div class="key"><span><i style="background:var(--g)"></i>そのまま使える</span><span><i style="background:var(--q)"></i>条件付き</span><span><i style="background:var(--c)"></i>使えない</span></div>
+<h1>標準化に本当に必要なのは、データ整理だった</h1>
+<p class="lede">標準仕様書 21 本の機能要件・FAQ・業務間連携をグラフDBに入れ、4 つの課題に 13 のユースケースを置いて確かめた。答えられたかどうかを分けたのは、検索の手法ではなく、要るデータが資料に構造として書かれていたかどうかだった。書かれていた {len(structured)} 件はグラフで{"すべて" if ok_s == len(structured) else f" {ok_s} 件"}答えられ、書かれていなかった {len(missing)} 件は、どの手法でも使える答えにならなかった。</p>
+<nav class="nav"><a href="#gaps">データ整理の課題</a><a href="#roles">グラフDBの役割</a><a href="#recs">提言</a><a href="#topic1">ユースケースの記録</a><a href="#caveats">注意点</a></nav>
+{split}
+<div class="nav" style="margin-top:6px"><span class="small">色: ティール＝そのまま使える、灰＝条件付き、赤＝使えない。項目を押すと記録へ移る。</span></div>
 </div></header>
-{sections}
-<section class="band t2" id="next"><div class="wrap">
-<h2>今後に向けて</h2>
-<ol class="next">
-<li><b>突き合わせは、版が出るたびに回す。</b>課題 4 の照合は推定を含まないので、仕様書やデータ要件の新しい版ごとに回し、前回との差分だけを見る。ただし U4B で分かったとおり、答えは抽出の正しさ次第。指摘を外に出す前に、数件は元の Excel で確かめる。</li>
-<li><b>根拠条文は、推定より仕様書に書いてもらう。</b>条文番号を書いた要件は全体の 2% 未満で、番号の無い要件の大半は根拠条文を持たない一般機能。要件を「法定の手続・記載事項」と「一般機能」に分け、前者だけ候補を出して人が確定する。本筋は機能要件一覧に根拠条文の列を設けること。</li>
-<li><b>改正の影響は「概念」を軸にたどる。</b>旧氏・振り仮名は、法令の参照ではなく住民情報のデータ項目を伝って広がった。概念のノードに法令の定義語・データ項目・要件を結び、改正 → 項目 → 受け取る業務 → 仕様書と一本でたどれるようにする。正解は改定概要・新旧対照から実際の改定として作り直す。</li>
-<li><b>FAQ は種類を分け、食い違いで判定する。</b>方針・運用の FAQ と個別機能の FAQ を分け、後者だけを要件に結ぶ。古さは「結んだ要件が変わったか」ではなく、新しい版の本文と回答が食い違うかを LLM に判定させる。</li>
-<li><b>版をまたいで要件をつなぎ、本文も版ごとに持つ。</b>機能IDを版で振り直す仕様書がある。全角の見出しのような表記の揺れで抽出が漏れたので、版ごとの件数の急な増減を検知するチェックも入れる。</li>
-<li><b>正解を抽出から独立させる。</b>グラフの答えと正解が同じ抽出から作られている問いがある。業務担当者に要件と根拠条文の対応を 50 件ほど付けてもらう、原本で抜き取り確認する、を評価の前提にする。</li>
+
+<section class="band alt" id="gaps"><div class="wrap">
+<h2>見つかったデータ整理の課題</h2>
+<p>検証の途中で、答えを妨げたのは資料の側の事情だった。多くは、資料をグラフに入れて照会して初めて数えられたもの。</p>
+<div class="scroll"><table class="gaps"><thead><tr><th>課題</th><th>実態（今回の資料で数えた）</th><th>効いたユースケース</th><th>整理の方向</th></tr></thead><tbody>{gap_rows}</tbody></table></div>
+</div></section>
+
+<section class="band" id="roles"><div class="wrap">
+<h2>グラフDBの役割は「答える道具」より「整理を進める道具」</h2>
+<p>推定に頼った 5 件では、グラフで候補の法令を絞っても根拠条文の推定 1 位は抜き取り 40 件中 {U['U1B'].get('judge', {}).get('correct', '?')} 件しか妥当でなく、FAQ の見直しは大きく変わった {u3a['gold']} 件のうち {u3a['correct']} 件しか当たらなかった。無いデータは、グラフでも作れない。一方で、グラフは次の 3 つの役割を果たした。</p>
+<div class="roles">{role_cards}</div>
+</div></section>
+
+<section class="band alt" id="recs"><div class="wrap">
+<h2>提言: 整理する順番</h2>
+<ol class="recs">
+<li><b>整合チェックを、版を出す前の工程に入れる。</b>参照切れ・区分の食い違い・片側だけの連携は、グラフへの照会で機械的に見つかる。今ある資料のまま、すぐ始められる。指摘を外に出す前に、数件は原本で確かめる（今回もそれで抽出漏れが見つかった）。</li>
+<li><b>機能要件一覧に「根拠条文」の列を設ける。</b>法令ID と条で書けば、そのまま要件 → 条文の関係になり、条文改正からの逆引き（U1A）が推定なしで即答になる。明示引用だけだと正解 {u1a_exp['gold']} 件のうち {u1a_exp['correct']} 件しか拾えず、推定で補っても誤りが半分を超えた。</li>
+<li><b>機能IDを版で変えない。変えるなら新旧対応表を付ける。</b>改定の追跡と、FAQ・連携からの参照の前提になる。</li>
+<li><b>業務をまたぐ共通の項目辞書を作る。</b>「旧氏」「振り仮名」のような概念に ID を振り、各業務のデータ項目と要件を結ぶ。制度改正の影響は法令の参照より項目を伝って広がった（旧氏は項目の経路を足して初めて正解 {u2b['gold']} 本すべてを拾え、振り仮名は {u2a['gold']} 本のうち {u2a['correct']} 本どまり）。</li>
+<li><b>FAQ に対象の機能IDを付ける。</b>今は自分の仕様書の機能IDを書いた FAQ が {faq_ref} 件で、改定のたびに見直す FAQ を絞り込めない。</li>
+<li><b>様式を機械で読める形にそろえる。</b>1 セル 1 値、半角の見出し、版の対応表。Excel と一緒に CSV や JSON を配る。</li>
 </ol>
 </div></section>
-<section class="band"><div class="wrap">
-<h2>比べた方式</h2>
-<p><b>グラフ</b>: Neo4j に入れた関係を Cypher でたどる。<b>全文検索・RAG</b>: 要件や表の行を文字の一致で検索し、上位の行から答えを読む。<b>MDエージェント</b>: Sonnet が Markdown に書き出した仕様書と条文を grep しながら答える（グラフは使わない）。</p>
-<p class="small">生成元: scripts/verify_std.py → scripts/build_page_std.py。詳細と再現手順は docs/standardization.md。</p>
+
+<section class="band"><div class="wrap"><h2>付録: ユースケースの記録</h2><p>各ユースケースは、場面 → グラフでたどる道 → グラフの答え → 確かめ方（正解の作り方）→ 他の方式との比較、の順に書いた。結果は「正解 N 件のうち M 件」で示す。</p></div></section>
+{sections}
+
+<section class="band alt" id="caveats"><div class="wrap">
+<h2>注意点</h2>
+<ul class="recs">
+<li>「データが書かれていたか」の分類は、今回の資料と抽出の範囲での判断。国民健康保険の機能要件は第1.7版だけ、文部科学省の 2 本（就学）は取得していない。</li>
+<li>グラフで即答したユースケースの正解は、グラフと同じ抽出結果から別のコードで数えたものが多い。抽出の誤りは両方に入るので、元の Excel での抜き取り確認（U4B・U4C）を併せて読む。</li>
+<li>改正の影響（U2A・U2B）の正解は「後の版で概念語を含む要件が変わった仕様書」という近似で、改正が原因だったかは確かめていない。</li>
+<li>比べた方式: グラフ（Neo4j を Cypher でたどる）、全文検索・RAG（要件や表の行を文字の一致で検索し、上位の行から答えを読む）、MDエージェント（Sonnet が Markdown に書き出した仕様書と条文を grep しながら答える）。</li>
+</ul>
+<p class="small">データは 2026-12-08 時点。生成元: scripts/verify_std.py → scripts/build_page_std.py。詳細と再現手順は docs/standardization.md。</p>
 </div></section>
+<script>{{for(const t of document.querySelectorAll('table.gaps')){{const h=[...t.tHead.rows[0].cells].map(c=>c.textContent);for(const r of t.tBodies[0].rows)[...r.cells].forEach((c,i)=>{{if(i)c.dataset.l=h[i]}})}}}}</script>
 </body></html>
 """
 (ROOT / "results" / "std_report.html").write_text(HTML)
-print("wrote results/std_report.html", len(HTML))
+print("wrote results/std_report.html", len(HTML), "structured", ok_s, len(structured), "missing", ok_m, len(missing))
