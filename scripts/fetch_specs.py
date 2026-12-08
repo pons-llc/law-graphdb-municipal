@@ -108,6 +108,7 @@ FETCH_CATEGORIES = {"main", "func_req", "form_list", "revision", "errata", "faq"
                     "data_req", "policy"}
 MAX_BYTES = 60 * 1024 * 1024  # これより大きい添付は取得しない（目録には残す）
 
+FORMAT_RE = re.compile(r"[(（\[［][^)）\]］]*?(KB|MB|PDF|Excel|EXCEL|Word|WORD|ZIP|Zip|zip|PPT|PPTX|xlsx|形式)[^)）\]］]*[)）\]］]")
 VERSION_RE = re.compile(r"第?\s*([0-9]+\.[0-9]+)\s*版")
 CHILD_PAGE_RE = re.compile(r"標準仕様書.*版|版.*標準仕様書|FAQ|Ｑ＆Ａ|Q&A|質疑|よくある質問|過去の版|はこちら")
 
@@ -138,6 +139,8 @@ class LinkParser(HTMLParser):
         self._in_a: str | None = None
         self._a_text: list[str] = []
         self._prev = ""
+        self._prev_newer = True          # 直前の非リンク文字列が、直前のリンクより後に出たか
+        self._last_label = ""            # 直前のリンク文言から形式・サイズ表記を除いたもの
         self._heads: list[str] = []      # 版を含む直近の文字列（最大 3 件）
         self._tagstack: list[str] = []
         self._skip = 0                   # script/style/header/footer/nav の中
@@ -169,7 +172,15 @@ class LinkParser(HTMLParser):
             url = urldefrag(urljoin(self.base, self._in_a))[0]
             if not self._skip:
                 row = " ".join(self._row + ([norm("".join(self._cell))] if self._cell else []))
-                self.links.append(Link(url, text, self._prev, list(self._heads), self._section, row[:160]))
+                # 「（Excel／161KB）」のように形式・サイズだけのリンクは、直前のリンク文言
+                # （「別紙2 機能要件（PDF／574KB）」）を名前として引き継ぐ
+                core = FORMAT_RE.sub("", text).strip(" ・/／")
+                if core:
+                    prev = self._prev
+                    self._last_label, self._prev_newer = core, False
+                else:
+                    prev = self._prev if self._prev_newer or not self._last_label else self._last_label
+                self.links.append(Link(url, text, prev, list(self._heads), self._section, row[:160]))
                 # リンク文言に版があれば（例: 「本文【第1.0版】」）、続く別紙リンクの文脈にする
                 # 版番号だけを入れる（「（見え消し）」などの文言は後続リンクに引き継がない）
                 m = VERSION_RE.search(text)
@@ -179,7 +190,11 @@ class LinkParser(HTMLParser):
         if tag in ("h2", "h3", "h4") and self._in_h is not None:
             self._section = norm("".join(self._in_h))[:100]
             self._in_h = None
-            self._heads = []
+            # 見出しに版があればそれを文脈にする。なければ版の文脈を引き継ぐ（国保の「別紙」見出しなど）
+            if VERSION_RE.search(self._section):
+                self._heads = [self._section[:80]]
+            elif tag == "h2":
+                self._heads = []  # 版のない大見出し（「標準化基準」など）で版の文脈を切る
         if tag in ("td", "th") and self._cell is not None:
             t = norm("".join(self._cell))
             if t and not re.fullmatch(r"[0-9]{4}年[0-9]{1,2}月[0-9]{1,2}日|-", t):
@@ -202,6 +217,7 @@ class LinkParser(HTMLParser):
         if not t or re.fullmatch(r"[（）()／/、,・\s|｜]*", t):
             return
         self._prev = t[:120]
+        self._prev_newer = True
         # 版表記や「見え消し版」を含む短い文字列を見出し相当として持つ
         if len(t) <= 80 and (VERSION_RE.search(t) or "見え消し" in t or "溶け込み" in t or "正誤表対応" in t):
             self._heads.append(t)
