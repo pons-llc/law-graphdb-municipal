@@ -59,6 +59,8 @@ def scan(sid: str, invj: dict) -> dict:
         for wb in vent["workbooks"]:
             if wb.get("error") or not wb.get("sheets") or re.search(r"見え消し|見消", (wb.get("member") or "") + wb.get("doc_text", "")):
                 continue
+            if ex.stale_workbook(wb, ver, invj[sid]["versions"]):
+                continue
             try:
                 data = ex.load_member(wb)
                 sheets = inv.read_xls(data) if wb.get("format") == "xls" else inv.read_xlsx(data)
@@ -114,6 +116,80 @@ def scan(sid: str, invj: dict) -> dict:
     return {"hist": hist, "oldcol": oldcol, "mention": mention}
 
 
+REDLINE_DIR = ROOT / "raw_specs"
+RED_PAIR = re.compile(r"機能ID[:：]?\s*(\d{6,7})\s*(から|に)(の)?(変更|分割|統合|移動)")
+
+
+def zname(i) -> str:
+    n = i.filename
+    if not (i.flag_bits & 0x800):
+        try:
+            n = n.encode("cp437").decode("cp932")
+        except (UnicodeEncodeError, UnicodeDecodeError):
+            pass
+    return n
+
+
+def scan_redline(sid: str) -> list[dict]:
+    """見え消し版（本体とは別に公開）に書かれた元ID→新IDの対応.
+
+    - 税務: 機能要件シートに「5.1版機能ID」「6.0版機能ID」のように前版と当版の ID 列が並ぶ（3.0版以降）
+    - 国民年金: 「改定履歴詳細」シートに「機能ID:0260108から変更」「機能ID:0260496に変更」と書く
+    raw_specs/<sid>_redline/ に置いたファイルだけを読む（収集は手作業、元データなので git には入れない）.
+    """
+    import io
+    import zipfile
+    d = REDLINE_DIR / f"{sid}_redline"
+    if not d.exists():
+        return []
+    books = []  # (ver, bytes)
+    for f in sorted(d.iterdir()):
+        ver = re.sub(r"^v|\.(zip|xlsx)$", "", f.name)
+        if f.suffix == ".zip":
+            z = zipfile.ZipFile(f)
+            for i in z.infolist():
+                if re.search(r"機能要件.*\.xlsx$", zname(i)) and "帳票" not in zname(i):
+                    books.append((ver, z.read(i)))
+        elif f.suffix == ".xlsx":
+            books.append((ver, f.read_bytes()))
+    pairs = []
+    for ver, data in books:
+        try:
+            sheets = inv.read_xlsx(data)
+        except Exception:  # noqa: BLE001
+            continue
+        for name, _st, rows in sheets:
+            hd = inv.detect_header(rows)
+            if not hd:
+                continue
+            hdr, cols = hd
+            cols = [ex.nfkc(c) for c in cols]
+            body = rows[hdr[-1] + 1:]
+            cell = lambda r, i: ex.nfkc(str(r[i])).strip() if i < len(r) and r[i] is not None else ""  # noqa: E731
+            vcols = sorted(((vkey(m.group(1)), i) for i, c in enumerate(cols) if (m := re.fullmatch(r"(\d+\.\d+)版?機能ID", c))))
+            if len(vcols) >= 2:
+                oi, ni = vcols[-2][1], vcols[-1][1]
+                for r in body:
+                    o, n = norm_id(cell(r, oi)), norm_id(cell(r, ni))
+                    if re.fullmatch(r"\d{7}", o) and re.fullmatch(r"\d{7}", n) and o != n:
+                        pairs.append({"ver": ver, "old": o, "new": n, "how": f"見え消し版の「{cols[oi]}」「{cols[ni]}」列"})
+                continue
+            if "改定履歴詳細" in name:
+                ci = next((i for i, c in enumerate(cols) if c == "機能ID"), None)
+                ti = next((i for i, c in enumerate(cols) if c == "改定履歴"), None)
+                if ci is None or ti is None:
+                    continue
+                for r in body:
+                    me = norm_id(cell(r, ci))
+                    for m in RED_PAIR.finditer(cell(r, ti)):
+                        other = norm_id(m.group(1))
+                        if other == me or not re.fullmatch(r"\d{7}", me):
+                            continue
+                        o, n = (other, me) if m.group(2) == "から" else (me, other)
+                        pairs.append({"ver": ver, "old": o, "new": n, "how": "見え消し版の「改定履歴詳細」シート"})
+    return pairs
+
+
 def main() -> None:
     invj = json.loads((ROOT / "results" / "func_req_inventory.json").read_text())["specs"]
     std = json.loads((ROOT / "graph_std_layer.json").read_text())
@@ -133,13 +209,24 @@ def main() -> None:
         sc = scan(sid, invj)
         vs = sorted(versions[sid], key=vkey)
         link = defaultdict(set)  # old id -> new ids（資料に書かれた紐付け）
+        src = {}  # (old, new) -> どこに書かれていたか
         for x in sc["oldcol"]:
             link[x["old"]].add(x["id"])
+            src.setdefault((x["old"], x["id"]), "旧ID列（「機能ID (旧)」「旧機能ID」）")
         for x in sc["mention"]:
             link[x["other"]].add(x["id"])
+            src.setdefault((x["other"], x["id"]), "備考・改定理由の文章（「…から変更」「…に分割」）")
         for r in std["requirements"]:  # ID 欄に「元ID 新ID」と書かれた分割行（extract_std.py が split_from に残す）
             if r["spec_id"] == sid and r.get("split_from"):
                 link[r["split_from"]].add(r["req_id"])
+                src.setdefault((r["split_from"], r["req_id"]), "ID 欄に元ID と新ID を並べて記載")
+        red = scan_redline(sid)
+        rlink = defaultdict(set)
+        for x in red:
+            rlink[x["old"]].add(x["new"])
+            src.setdefault((x["old"], x["new"]), x["how"].replace("「改定履歴詳細」シート", "改定履歴詳細シート").split("の「")[0] if "列" not in x["how"] else "見え消し版の前版・当版の ID 列")
+        used = Counter()
+        acc = Counter()  # 見え消し版の対応を正解として、類似度による推定の当たり外れ
         trans = []
         for a, b in zip(vs, vs[1:]):
             A, B = versions[sid][a], versions[sid][b]
@@ -149,9 +236,10 @@ def main() -> None:
             ex_rows = []
             for g in gone:
                 h = sc["hist"].get(g, {}).get("status", "")
-                succ = sorted(link.get(g, set()) & set(new))
+                succ = sorted(link.get(g, set()) & B)
+                rsucc = sorted(rlink.get(g, set()) & B)
                 sim = None
-                if not succ and new and f"{sid}:{g}" in row:
+                if new and f"{sid}:{g}" in row:
                     gi = emb[row[f"{sid}:{g}"]]
                     # 後継の候補は 7 桁の機能ID だけ（ID 欄が空の行に付けた仮のキーは除く）
                     cand = [(float(emb[row[f'{sid}:{n}']] @ gi), n) for n in new if f"{sid}:{n}" in row and re.fullmatch(r"\d{7}", n)]
@@ -159,8 +247,13 @@ def main() -> None:
                         sim = max(cand)
                 same_fn = bool(sim) and (REQ.get(f"{sid}:{g}", {}).get("func_name") or "x") == (REQ.get(f"{sid}:{sim[1]}", {}).get("func_name") or "y")
                 inferred = bool(sim) and ((sim[0] >= SIM_TH and same_fn) or sim[0] >= 0.97)
+                if rsucc and inferred and not succ:
+                    acc["当たり" if sim[1] in rsucc else "外れ"] += 1
                 if succ:
                     k = "資料で後継をたどれる"
+                elif rsucc:
+                    k = "見え消し版でだけたどれる"
+                    succ = rsucc
                 elif inferred:
                     k = "後継は推定のみ（同じ機能名称・ほぼ同じ本文）"
                 elif re.search(r"削除|欠番", h):
@@ -168,6 +261,8 @@ def main() -> None:
                 else:
                     k = "後継が見つからない"
                 cls[k] += 1
+                if k in ("資料で後継をたどれる", "見え消し版でだけたどれる"):
+                    used[src.get((g, succ[0]), "?")] += 1
                 if len(ex_rows) < 3 and k != "改定履歴で削除（後継なし）" and not (ex_rows and ex_rows[-1]["class"] == k):
                     ex_rows.append({"gone": g, "status": h, "class": k, "succ": succ or ([sim[1]] if sim else []),
                                     "sim": round(sim[0], 3) if sim else None, "same_func": same_fn,
@@ -185,11 +280,12 @@ def main() -> None:
                              "hist_ids": len(sc["hist"]), "hist_status": dict(Counter(re.sub(r"[（(].*", "", h["status"]).strip() for h in sc["hist"].values()).most_common(6)),
                              "oldcol": dict(Counter(f'{x["ver"]}: {x["col"]}' for x in sc["oldcol"]).most_common(6)),
                              "oldcol_samples": sc["oldcol"][:3], "mentions": len(sc["mention"]), "mention_samples": sc["mention"][:3],
-                             "transitions": trans}
+                             "transitions": trans, "redline_pairs": len(red), "redline_how": dict(Counter(x["how"] for x in red)),
+                             "inference_check": dict(acc), "sources_used": dict(used.most_common())}
     (ROOT / "results" / "std_id_lineage.json").write_text(json.dumps(out, ensure_ascii=False, indent=1))
     for sid, s in out["specs"].items():
         print(f"\n{sid} {s['name']} ratio={s['ratio']} hist={s['hist_ids']} {s['hist_status']}")
-        print("  oldcol:", s["oldcol"], "mentions:", s["mentions"])
+        print("  oldcol:", s["oldcol"], "mentions:", s["mentions"], "redline:", s["redline_pairs"], s["inference_check"])
         for t in s["transitions"]:
             if t["gone"] or t["new"]:
                 print(f"  {t['from']}->{t['to']}: gone {t['gone']} {t['gone_class']} | new {t['new']} {t['new_change']}")

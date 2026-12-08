@@ -164,6 +164,19 @@ def order_cols(cols: list[str], cs: list[int], ver: str) -> list[int]:
     return sorted(cs, key=rank)
 
 
+def stale_workbook(wb: dict, ver: str, versions) -> bool:
+    """要件シート名が別の版（「…_1.2版」）を名乗り、その版の Excel が別にあるブック.
+
+    国民年金の 001323718.xlsx（目録では版の記載なし）は 1.2 版の再掲だが 1.3 版に入っており、1.3 版に 1.2 版の
+    ID が残って見えた（1.3 で欠番になった ID が 1.4 まで続くように見える）。
+    """
+    for s in wb.get("sheets") or []:
+        m = re.search(r"(\d+\.\d+)版", str(s.get("sheet") or s.get("title") or s.get("name") or ""))
+        if s.get("kind") == "requirement_list" and m and m.group(1) != ver and m.group(1) in versions:
+            return True
+    return False
+
+
 def extract_requirements(article_uids: set[str]):
     invj = json.loads((ROOT / "results/func_req_inventory.json").read_text())["specs"]
     reqs: dict[str, dict] = {}
@@ -175,6 +188,9 @@ def extract_requirements(article_uids: set[str]):
                 continue
             for wb in vent["workbooks"]:
                 if wb.get("error") or not wb.get("sheets"):
+                    continue
+                if stale_workbook(wb, ver, spec["versions"]):
+                    stats["wb_stale_version"] += 1
                     continue
                 if re.search(r"見え消し|見消", (wb.get("member") or "") + wb.get("doc_text", "")):
                     continue

@@ -8,6 +8,7 @@ usage: python scripts/build_page_std.py
 from __future__ import annotations
 
 import json
+from collections import Counter
 from html import escape as E
 from pathlib import Path
 
@@ -15,6 +16,16 @@ ROOT = Path(__file__).resolve().parent.parent
 V = json.loads((ROOT / "results" / "std_verification.json").read_text())
 S = json.loads((ROOT / "results" / "std_summary.json").read_text())
 L = json.loads((ROOT / "graph_std_layer.json").read_text())
+LIN = json.loads((ROOT / "results" / "std_id_lineage.json").read_text())  # scripts/id_lineage_std.py
+_lc = Counter()
+for _s in LIN["specs"].values():
+    for _t in _s["transitions"]:
+        if not _t["special"]:
+            _lc.update(_t["gone_class"])
+LIN_N = sum(_lc.values())
+LIN_DOC, LIN_RED, LIN_INF = _lc["資料で後継をたどれる"], _lc["見え消し版でだけたどれる"], _lc["後継は推定のみ（同じ機能名称・ほぼ同じ本文）"]
+LIN_TR = LIN_DOC + LIN_RED
+LIN_URL = "https://claude.ai/artifact/AUKQoPuZuPccHeFAMKR3uU"
 UC = V["usecases"]
 TOPICS = {int(k): v for k, v in V["topics"].items()}
 VERDICT = {"グラフで即答できる": "ok", "点検リストとして使える": "ok", "候補出しには使える": "mid",
@@ -142,9 +153,9 @@ GAPS = [
     ("FAQ が対象の要件を書いていない",
      f"FAQ {len(L['faqs'])} 件のうち、自分の仕様書の機能IDを書いたものは {faq_ref} 件",
      "U3A", "FAQ ごとに対象の機能ID（または帳票・項目）を付ける"),
-    ("機能IDが版で大きく入れ替わる",
-     "全版に出てくるIDが最新版の要件数の " + "、".join(f"{SHORT.get(k, k)} {r:.1f} 倍" for k, r in renum) + "。年金・特定健診は付番体系の変更、残りは ID 管理方針どおりの「修正・分割で欠番、新規付番」。ただ新 ID がどの元IDから来たかの欄がなく、欠番の 4 割弱しか資料でたどれない（別レポート「機能IDはなぜ入れ替わるのか」）",
-     "U3C・U3A", "改定履歴の様式に「元の機能ID」列を足し、新旧対応を機械可読で配る"),
+    ("機能IDの新旧の紐付けにルールがない",
+     "全版に出てくるIDが最新版の要件数の " + "、".join(f"{SHORT.get(k, k)} {r:.1f} 倍" for k, r in renum) + f"。入れ替わりは ID 管理方針どおりの「修正・分割で欠番、新規付番」だが、新 ID がどの元IDから来たかの書き方が決まっておらず、6 か所に散らばる。見え消し版まで集めて欠番 {LIN_N} 件のうち {LIN_TR} 件を同定し、{LIN_INF} 件は推定しかできない（別レポート「機能IDはなぜ入れ替わるのか」）",
+     "U3C・U3A", "ID 管理方針で「元の機能ID」の書き方を決め、本体の改定履歴に列を足す"),
     ("様式が機械で読みにくい",
      "全角の見出し（税務 第6.0版の「機能ＩＤ」）で指定都市向けの要件 120 件を読み落とした。ほかに先頭のゼロが落ちたID（国民年金・後期高齢・国保）、1 セルに複数のID、見え消し版の混在",
      "U4B", "1 セル 1 値・半角の見出しにそろえ、CSV や JSON も一緒に配る"),
@@ -235,7 +246,7 @@ details{{margin-top:10px;font-size:14px}}summary{{cursor:pointer;color:var(--g);
 <header class="band"><div class="wrap">
 <h1>標準化に本当に必要なのは、データ整理だった</h1>
 <p class="lede">標準仕様書 21 本の機能要件・FAQ・業務間連携をグラフDBに入れ、4 つの課題に 13 のユースケースを置いて確かめた。答えられたかどうかを分けたのは、検索の手法ではなく、要るデータが資料に構造として書かれていたかどうかだった。書かれていた {len(structured)} 件はグラフで{"すべて" if ok_s == len(structured) else f" {ok_s} 件"}答えられ、書かれていなかった {len(missing)} 件は、どの手法でも使える答えにならなかった。</p>
-<nav class="nav"><a href="#gaps">データ整理の課題</a><a href="#roles">グラフDBの役割</a><a href="#recs">デジタル庁への提言</a><a href="#topic1">ユースケースの記録</a><a href="#caveats">注意点</a><a href="https://claude.ai/artifact/AUKQoPuZuPccHeFAMKR3uU">別レポート: 機能IDはなぜ入れ替わるのか</a></nav>
+<nav class="nav"><a href="#gaps">データ整理の課題</a><a href="#roles">グラフDBの役割</a><a href="#recs">デジタル庁への提言</a><a href="#topic1">ユースケースの記録</a><a href="#caveats">注意点</a><a href="{LIN_URL}">別レポート: 機能IDはなぜ入れ替わるのか</a></nav>
 {split}
 <div class="nav" style="margin-top:6px"><span class="small">色: ティール＝そのまま使える、灰＝条件付き、赤＝使えない。項目を押すと記録へ移る。</span></div>
 </div></header>
@@ -258,7 +269,7 @@ details{{margin-top:10px;font-size:14px}}summary{{cursor:pointer;color:var(--g);
 <ol class="recs">
 <li><b>横並び調整の工程に、公開前の整合チェックを組み込む。</b>データ要件・連携要件と各府省の機能要件を、版を公開する前に機械的に突き合わせる。参照切れ（{ref_miss} 件）、◎ の連携と任意の機能の食い違い（{S['s4_impl_mismatch']} 件）、片側だけの連携（{one.get('受取側のみ', 0) + one.get('提供側のみ', 0)} 件）は、今ある資料のままグラフへの照会で見つかった。指摘は原本での確認を経て各府省に返す。</li>
 <li><b>機能要件一覧の共通様式に「根拠条文」の列を設け、各府省に記入を求める。</b>法令ID と条で書けば、条文改正からの逆引き（U1A）が推定なしで即答になる。今は条文番号を書いた要件が {req_cited / req_total * 100:.1f}% で、明示引用だけだと見直すべき要件 {u1a_exp['gold']} 件のうち {u1a_exp['correct']} 件しか拾えず、推定で補っても誤りが半分を超えた。</li>
-<li><b>ID 管理方針に「元の機能ID」の記載を加える。</b>方針はすでに、修正・分割では元IDを欠番にして新しく付番すると決めている。ただ新 ID がどの元IDの後継かを書く欄がなく、書き方は仕様書ごとにばらばらで、欠番 715 件のうち資料でたどれるのは 282 件だった。改定履歴の様式に「元の機能ID」列を足し、新旧対応を CSV で配れば、改定の追跡と、連携要件・FAQ からの参照の前提がそろう（<a href="https://claude.ai/artifact/AUKQoPuZuPccHeFAMKR3uU">別レポート「機能IDはなぜ入れ替わるのか」</a>）。</li>
+<li><b>ID 管理方針で「元の機能ID」の書き方を決める。</b>方針はすでに、修正・分割では元IDを欠番にして新しく付番すると決めている。ただ新 ID がどの元IDの後継かの書き方は決まっておらず、旧ID列、備考の文章、改定理由、本体と別に公開される見え消し版など、仕様書ごとに 6 か所に散らばっていた。見え消し版まで集め、データの誤りも直して、欠番 {LIN_N} 件のうち {LIN_TR} 件（{LIN_TR / LIN_N * 100:.0f}%）をようやく同定でき、{LIN_INF} 件は推定するしかなかった。改定履歴の様式に「元の機能ID」列を足して本体に載せ、新旧対応を CSV で配れば、改定の追跡と、連携要件・FAQ からの参照の前提がそろう（<a href="{LIN_URL}">別レポート「機能IDはなぜ入れ替わるのか」</a>）。</li>
 <li><b>データ要件・連携要件に、業務をまたぐ共通の項目辞書を加える。</b>基本データリストはすでにあるので、「旧氏」「振り仮名」のような概念に ID を振り、各業務の項目と機能要件を結ぶ。制度改正の影響は法令の参照より項目を伝って広がった（旧氏は項目の経路を足して初めて正解 {u2b['gold']} 本すべてを拾え、振り仮名は {u2a['gold']} 本のうち {u2a['correct']} 本どまり）。同じ項目名で型・桁数が割れている {di['incons']} 件の整理もここで進む。</li>
 <li><b>FAQ の様式に「対象の機能ID」の欄を設ける。</b>まずデジタル庁が出す共通機能・データ要件の FAQ から始め、各府省の FAQ にも広げる。今は自分の仕様書の機能IDを書いた FAQ が {len(L['faqs'])} 件中 {faq_ref} 件で、仕様書の改定のたびに見直す FAQ を絞り込めない。</li>
 <li><b>機械で読める形での公開を共通ルールにする。</b>1 セル 1 値、半角の見出し、仕様書とデータ要件・連携要件の版の対応表。Excel と一緒に CSV や JSON を配る。今回、全角の見出しひとつで {120} 件の要件を読み落とした。</li>
