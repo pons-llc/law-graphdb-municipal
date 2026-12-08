@@ -1,0 +1,38 @@
+<h3 id="neptune">Amazon Neptune を使う場合：グラフ部分の固定費は月 $104〜。件数が多いと全体の差は小さい</h3>
+<p>グラフ DB を EC2 上の Neo4j からマネージドの Neptune に替えると、グラフ部分の固定費は月 $33 から $104〜$424 に上がります。ただ月3万件では LLM 費のほうが大きいので、構成の順位は変わりません。単価は AWS の公式価格表（Price List API、東京リージョン、オンデマンド）から取りました。</p>
+<div class="two">
+<div>
+<div class="scroll">
+<table>
+<thead><tr><th>グラフ DB</th><th class="num">単価</th><th class="num">月額</th></tr></thead>
+<tbody>
+<tr><td>Neo4j（EC2 t4g.medium、今回の試算）</td><td class='num'>$0.043/h＋EBS</td><td class='num'>$33</td></tr>
+<tr><td>Neptune db.t4g.medium（開発・小規模向け）</td><td class='num'>$0.1424/h</td><td class='num'>$104</td></tr>
+<tr><td>Neptune Serverless（最小 1 NCU）</td><td class='num'>$0.1941/NCU-h</td><td class='num'>$142〜</td></tr>
+<tr><td>Neptune db.r7g.large（本番の標準）</td><td class='num'>$0.333/h</td><td class='num'>$243</td></tr>
+<tr><td>Neptune Analytics 16 m-NCU（ベクトル検索付き）</td><td class='num'>$0.581/h</td><td class='num'>$424</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">ストレージ（$0.12/GB-月）と I/O（100万回あたり $0.24）は、今回の規模（約1万ノード・4.4万関係）では月1ドル未満です。</p>
+</div>
+<div>
+<div class="scroll">
+<table>
+<thead><tr><th>月3万件・Sonnet 5.5</th><th class="num">Neo4j（EC2）</th><th class="num">Neptune t4g.medium</th><th class="num">Neptune r7g.large</th></tr></thead>
+<tbody>
+<tr><td>グラフの定型照会のみ</td><td class='num'>$34</td><td class='num'>$105</td><td class='num'>$244</td></tr>
+<tr><td>3層構成</td><td class='num'>$513</td><td class='num'>$584</td><td class='num'>$723</td></tr>
+</tbody>
+</table>
+</div>
+<h3>移行で書き換えが要るところ</h3>
+<ul>
+<li><strong>全文検索：</strong>Neo4j の CJK 全文索引（db.index.fulltext）は Neptune Database にありません。標準の代わりは OpenSearch との連携ですが、費用が増えるので、BM25 は検索 API コンテナのメモリで回すほうが安く済みます。</li>
+<li><strong>最短経路：</strong>shortestPath は使えない前提で考えるべきです。可変長パスで書き直すか、Neptune Analytics のアルゴリズムを使います。改正影響（2段の参照の遡り）や委任の照会は、可変長パスで書いているのでそのまま動く見込みです。</li>
+<li><strong>投入：</strong>CALL {…} IN TRANSACTIONS は使えないので、S3 に置いた CSV からの一括ロードに替えます。週次の法令更新も同じ方式になります。</li>
+</ul>
+</div>
+</div>
+<p>月 $70〜$200 の差で、バックアップ・パッチ適用・IAM 認証・VPC 内の閉じた構成をマネージドで得られます（Neo4j の Community 版にはクラスタ機能もありません）。費用を最優先する PoC は EC2 の Neo4j で十分ですが、本番は Neptune db.t4g.medium で始め、足りなければ r7g.large に上げるのが現実的です。Neptune Analytics は、今回の規模ならベクトルをコンテナのメモリ（約27MB）に置けば済むので、選ぶ理由は薄いです。</p>
+

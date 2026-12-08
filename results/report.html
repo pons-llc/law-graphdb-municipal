@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>法令グラフDB 検索方式比較</title>
+<meta name="claude:search" content="日本の法令をMarkdown化してNeo4jのグラフDBにし、自治体業務の質問で全文検索・ベクトルRAG・ハイブリッド・Markdownのままのエージェント検索・グラフ照会を比較した実験レポート。方式と質問タイプの成績を色の濃淡で示す表、条文検索の棒グラフ、9つの自治体向けユースケースの結果表を載せている。GraphRAGやリーガルテックの評価レポート、ベンチマーク表に近い。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an evaluation report read by municipal DX staff, graphics-desk restraint
+   IDEA a benchmark scorecard printed like an engineering datasheet: one matrix that settles the question
+   PICTURE a heatmap of six retrieval methods against eight question types, green depth = score
+   COLOUR white ground, ink #0b0b10, signal green #00a862 band behind the finding, mist #eafaf2 panels; night #07130d
+   TYPE Space Grotesk for figures, Noto Sans JP for text
+   LAYOUT green band with title + four figures across, matrix full width beneath; phone: stacked, matrix scrolls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f2ea);--mute:light-dark(#4a5550,#9fb5a8);--acc:#00a862;--band:light-dark(#00a862,#0b3b24);--bandink:light-dark(#ffffff,#e6f2ea);--mist:light-dark(#eafaf2,#0d2117);--rule:light-dark(#d5e3da,#1f3a2b);--miss:light-dark(#c0392b,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP","Hiragino Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:var(--bandink)}
+.top h1{font:700 clamp(26px,3.6vw,42px)/1.25 "Noto Sans JP",sans-serif;letter-spacing:-.01em;margin:0 0 14px;max-width:30em;text-wrap:balance}
+.lede{max-width:52em;margin:0;font-size:16px;opacity:.95}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:0;margin-top:28px;border-top:1px solid color-mix(in srgb,var(--bandink) 40%,transparent)}
+.kpi{padding:14px 18px 4px 0}
+.kpi b{display:block;font:700 clamp(30px,4vw,44px)/1.05 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;display:block;opacity:.92}
+nav.scroll{display:flex;gap:6px 18px;flex-wrap:wrap;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:14px;background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid transparent;padding:6px 0}
+nav a:hover,nav a:focus-visible{border-color:var(--acc);outline:none}
+h2{font:700 clamp(22px,2.6vw,30px)/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;text-wrap:balance}
+h3{font:700 18px/1.4 "Noto Sans JP",sans-serif;margin:26px 0 8px}
+p{max-width:46em;margin:0 0 12px}
+.note{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+thead th{font-weight:500;color:var(--mute);font-size:13px;border-bottom:1.5px solid var(--ink)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.matrix th[scope=row]{font-weight:500;min-width:13em}
+.matrix thead th{text-align:center;vertical-align:bottom}
+.hm{text-align:center;background:color-mix(in oklab,var(--acc) calc(var(--v)*88%),var(--bg));font:500 15px "Space Grotesk",sans-serif;min-width:4.6em}
+.hm.hi{color:#fff}
+.hm.na{background:transparent;color:var(--mute)}
+.grp{border-left:2px solid var(--ink)}
+.legend{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin-top:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:140px;height:10px;background:linear-gradient(90deg,var(--bg),var(--acc));border:1px solid var(--rule)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:18px}
+.col{border-top:3px solid var(--ink);padding-top:12px}
+.col.win{border-color:var(--acc)}
+.col h3{margin-top:0}
+.col ul{margin:0;padding-left:1.2em}
+.col li{margin-bottom:6px}
+.rec{background:var(--mist);padding:20px 22px;margin-top:28px;border-left:4px solid var(--acc)}
+.rec ol{margin:6px 0 0;padding-left:1.3em}
+.br{display:grid;grid-template-columns:minmax(9em,15em) minmax(0,1fr) 6.5em;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.bt{position:relative;height:18px;background:var(--mist)}
+.bt i{position:absolute;left:0;top:0;bottom:0}
+.b5{background:color-mix(in oklab,var(--acc) 35%,var(--bg))}
+.b1{background:var(--acc)}
+.bv{font:500 15px "Space Grotesk",sans-serif;text-align:right;white-space:nowrap}
+.bv small{color:var(--mute);font-size:13px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+.ucs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 36px}
+.uc{border-top:1px solid var(--ink);padding-top:10px}
+.uc h3{margin-top:0}
+.uc .scroll{margin-top:6px}
+td.miss{color:var(--miss)}
+td.top{font-weight:700}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:500;padding:10px 0;min-height:44px}
+summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mist{background:var(--mist)}
+pre{background:var(--mist);padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+code{overflow-wrap:anywhere;font-size:.92em}
+footer{font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
+a{color:inherit}
+@media(max-width:860px){.cols,.two,.ucs{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.br{grid-template-columns:minmax(0,1fr) 5.5em}.br .bt{grid-column:1/-1;grid-row:2}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.hm{min-width:3.6em;font-size:14px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top" id="summary">
+<div class="wrap">
+<h1>条文を1つ探すならエージェントかベクトル検索。法令をまたぐ列挙と改正影響ではRAGが崩れ、グラフとエージェントだけが答えきる</h1>
+<p class="lede">e-Gov の自治体関連 38 法令（6,937 条）を law2markdown で条文単位の Markdown にし、Neo4j でグラフ化しました。自治体業務の質問 36 問と法令横断タスク 6 問で、全文検索・ベクトルRAG・ハイブリッド・Markdownのままのエージェント検索・グラフ照会を比べています（2026年12月8日時点の法令）。</p>
+<div class="kpis">
+<div class="kpi"><b>97%</b><span>条文検索の1位正解率（MDエージェント）。ベクトルRAG 81%、全文検索 39%</span></div>
+<div class="kpi"><b>18%</b><span>列挙タスク T1〜T3 の再現率（RAG上位10件の最良）。件数を正解数まで増やしても 39%</span></div>
+<div class="kpi"><b>96% / 100%</b><span>同じ列挙タスクの再現率（グラフ / エージェント）。グラフは読み替え規定の参照を一部取りこぼした</span></div>
+<div class="kpi"><b>0.9 ms</b><span>グラフ照会1回の応答。エージェントは1問あたり約 3.6 秒・1,997 トークン</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="セクション">
+<a href="#summary">要約</a><a href="#matrix">比較マトリクス</a><a href="#verdict">使い分け</a><a href="#experiment">比較実験の詳細</a><a href="#usecases">自治体ユースケース</a><a href="#method">構築方法と限界</a>
+</nav>
+
+<section class="band" id="matrix">
+<div class="wrap">
+<h2>方式×質問タイプの成績：1条文の検索は差が小さく、列挙・多段で決定的な差が出る</h2>
+<p>色が濃いほど高得点です。条文検索は正解条文が1位（R@1）または5位以内（R@5）に入った割合、T1〜T6 は正解集合の再現率です（RAG系は上位10件で評価）。グラフ照会は条文検索の方式ではないので、条文検索の欄は空けています。</p>
+<div class="scroll">
+<table class="matrix">
+<thead><tr><th>方式</th><th>条文検索<br>R@1</th><th>条文検索<br>R@5</th><th class="grp">T1<br>被参照の列挙</th><th>T2<br>条例委任の列挙</th><th>T3<br>14日届出の列挙</th><th>T4<br>2段階の影響</th><th>T5<br>定義の比較</th><th>T6<br>手続の連鎖</th></tr></thead>
+<tbody>
+<tr><th scope="row">全文検索（BM25・CJK bigram）</th><td class="hm" style="--v:0.389">39%</td><td class="hm hi" style="--v:0.694">69%</td><td class="hm" style="--v:0.059">6%</td><td class="hm" style="--v:0.037">4%</td><td class="hm" style="--v:0.167">17%</td><td class="hm" style="--v:0.010">1%</td><td class="hm" style="--v:0.500">50%</td><td class="hm hi" style="--v:0.600">60%</td></tr>
+<tr><th scope="row">ベクトルRAG（ruri-v3-130m）</th><td class="hm hi" style="--v:0.806">81%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm" style="--v:0.074">7%</td><td class="hm" style="--v:0.130">13%</td><td class="hm" style="--v:0.083">8%</td><td class="hm" style="--v:0.015">2%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:0.800">80%</td></tr>
+<tr><th scope="row">ハイブリッド（BM25+ベクトル, RRF）</th><td class="hm hi" style="--v:0.611">61%</td><td class="hm hi" style="--v:0.861">86%</td><td class="hm" style="--v:0.103">10%</td><td class="hm" style="--v:0.093">9%</td><td class="hm" style="--v:0.333">33%</td><td class="hm" style="--v:0.015">2%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:1.000">100%</td></tr>
+<tr><th scope="row">ハイブリッド上位3件＋グラフ近傍</th><td class="hm hi" style="--v:0.611">61%</td><td class="hm hi" style="--v:0.833">83%</td><td class="hm" style="--v:0.088">9%</td><td class="hm" style="--v:0.037">4%</td><td class="hm" style="--v:0.083">8%</td><td class="hm" style="--v:0.000">0%</td><td class="hm" style="--v:0.500">50%</td><td class="hm" style="--v:0.400">40%</td></tr>
+<tr><th scope="row">グラフDB（Cypherで構造照会）</th><td class="hm na" data-v="">—</td><td class="hm na" data-v="">—</td><td class="hm hi" style="--v:0.882">88%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm na" data-v="">—</td></tr>
+<tr><th scope="row">MDのままのエージェント検索（grep＋law2md query）</th><td class="hm hi" style="--v:0.972">97%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:0.995">100%</td><td class="hm hi" style="--v:1.000">100%</td><td class="hm hi" style="--v:1.000">100%</td></tr>
+</tbody>
+</table>
+</div>
+<div class="legend"><span>0%</span><i></i><span>100%</span><span>　T4 の正解はグラフで定義しているため、グラフの100%は自明です（独立した正解がありません）。</span></div>
+</div>
+</section>
+
+<section class="band mist" id="verdict">
+<div class="wrap">
+<h2>使い分け：探すのは検索とエージェント、数え上げて辿るのはグラフ</h2>
+<div class="cols">
+<div class="col">
+<h3>ベクトルRAG</h3>
+<ul>
+<li>口語の言い換えに強い。「赤ちゃんが生まれたら」から戸籍法49条の「出生の届出」を引ける。R@5 100%。</li>
+<li>全文検索（R@1 39%）は法令用語と言い回しが違うと外れる。ハイブリッド（61%）は全文検索に足を引っ張られ、ベクトル単体より下がった。</li>
+<li>上位k件しか返さないので「全部挙げて」には構造的に答えられない。</li>
+</ul>
+</div>
+<div class="col win">
+<h3>MDのままのエージェント検索</h3>
+<ul>
+<li>最も正確（R@1 97%）。見出しをgrepで一覧化し、LLMの法知識で検索語を選ぶ。</li>
+<li>列挙もgrepで答えきった。読み替え規定に埋もれた参照（法令名のない「第二百五十二条の十九」）まで拾い、グラフの取りこぼしを見つけた。</li>
+<li>代わりに 42 問で 83,879 トークン・152 秒かかる。結果は毎回同じとは限らず、見出しのない条文はLLMの知識頼みになる。</li>
+</ul>
+</div>
+<div class="col">
+<h3>グラフDB</h3>
+<ul>
+<li>列挙・2段階の影響・定義比較を 0.9 ms で、毎回同じ結果で返す。画面や業務システムに組み込める。</li>
+<li>弱点は抽出ルールの漏れがそのまま漏れになること。T1 は読み替え規定の 8 件を落として 88%。</li>
+<li>単体では条文検索をしない。全文検索の結果をグラフ近傍で並べ替えても改善しなかったが、近傍を足すと T1 の再現率は 40% → 81% に上がった（件数＝正解数で比較）。</li>
+</ul>
+</div>
+</div>
+<div class="rec">
+<strong>自治体で使うなら、次の3層構成を勧めます。</strong>
+<ol>
+<li><b>住民・職員の問い合わせ</b>：ベクトル検索（＋エージェント）で根拠条文を見つけ、グラフで参照先・定義・期限・委任先を付けて生成AIに渡す。</li>
+<li><b>例規整備・改正影響・期限管理などの定型業務</b>：グラフの定型クエリを画面にする。数ミリ秒で毎回同じ答えが出るので、監査や引継ぎの根拠にできる。</li>
+<li><b>品質管理</b>：エージェントをグラフ抽出の検査役にして漏れを定期的に点検する（今回 9 件の漏れをエージェントで発見し、正解に反映した）。</li>
+</ol>
+</div>
+</div>
+</section>
+
+<section class="band" id="experiment">
+<div class="wrap">
+<h2>比較実験の詳細</h2>
+<div class="two">
+<div>
+<h3>条文検索（36問）：正解条文が1位 / 5位以内に入った割合</h3>
+<div class="br"><span class="bl">全文検索（BM25・CJK bigram）</span><span class="bt"><i class="b5" style="width:69.4%"></i><i class="b1" style="width:38.9%"></i></span><span class="bv">39%<small> / 69%</small></span></div>
+<div class="br"><span class="bl">ベクトルRAG（ruri-v3-130m）</span><span class="bt"><i class="b5" style="width:100.0%"></i><i class="b1" style="width:80.6%"></i></span><span class="bv">81%<small> / 100%</small></span></div>
+<div class="br"><span class="bl">ハイブリッド（BM25+ベクトル, RRF）</span><span class="bt"><i class="b5" style="width:86.1%"></i><i class="b1" style="width:61.1%"></i></span><span class="bv">61%<small> / 86%</small></span></div>
+<div class="br"><span class="bl">ハイブリッド上位3件＋グラフ近傍</span><span class="bt"><i class="b5" style="width:83.3%"></i><i class="b1" style="width:61.1%"></i></span><span class="bv">61%<small> / 83%</small></span></div>
+<div class="br"><span class="bl">MDのままのエージェント検索（grep＋law2md query）</span><span class="bt"><i class="b5" style="width:100.0%"></i><i class="b1" style="width:97.2%"></i></span><span class="bv">97%<small> / 100%</small></span></div>
+<p class="note">濃い緑が R@1、薄い緑が R@5。質問は「家族が亡くなったときの届出の期限」のような住民・職員の言い回しで作り、正解条文はDBで本文を確認しました。</p>
+</div>
+<div>
+<h3>実行コスト</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>方式</th><th>事前準備</th><th>1問あたり</th><th>再現性</th></tr></thead>
+<tbody>
+<tr><td>全文検索</td><td>Neo4j 全文検索インデックス（数秒）</td><td class="num">1.8 ms</td><td>決定的</td></tr>
+<tr><td>ベクトルRAG</td><td>13,236 チャンクの埋め込み 332 秒（CPU）</td><td class="num">15.6 ms</td><td>決定的</td></tr>
+<tr><td>ハイブリッド</td><td>上記の両方</td><td class="num">19.0 ms</td><td>決定的</td></tr>
+<tr><td>グラフDB</td><td>抽出ルール開発＋抽出約10秒＋ロード約3秒</td><td class="num">0.9 ms</td><td>決定的</td></tr>
+<tr><td>MDエージェント</td><td>不要（Markdownのまま）</td><td class="num">約 3.6 秒・1,997 tok</td><td>実行ごとに変動し得る</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">エージェントは Claude のサブエージェント1体で42問を処理しました（ツール呼び出し 16 回、83,879 トークン、152 秒）。1問あたりの値は42で割った概算です。</p>
+</div>
+</div>
+
+<h3>法令横断タスク（6問）</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>ID</th><th>課題</th><th class="num">正解数</th><th class="num">ハイブリッド 上位10</th><th class="num">ハイブリッド 件数＝正解数</th><th class="num">＋グラフ近傍 件数＝正解数</th><th class="num">グラフ</th><th class="num">エージェント 再現率</th><th class="num">エージェント 適合率</th></tr></thead>
+<tbody>
+<tr><td>T1</td><td>地方自治法第二百五十二条の十九（指定都市の権能）を直接引用・参照している条文を、法令をまたいで全て挙げてください。</td><td class='num'>68</td><td class='num'>10%</td><td class='num'>40%</td><td class='num'>81%</td><td class='num'>88%</td><td class='num'>100%</td><td class='num'>100%</td></tr>
+<tr><td>T2</td><td>介護保険法の中で、事項を条例に委ねている（条例で定める等）条文を全て挙げてください。</td><td class='num'>54</td><td class='num'>9%</td><td class='num'>43%</td><td class='num'>35%</td><td class='num'>100%</td><td class='num'>100%</td><td class='num'>100%</td></tr>
+<tr><td>T3</td><td>「十四日以内」に届出をしなければならないと定めている条文を、収録法令全体から全て挙げてください。</td><td class='num'>12</td><td class='num'>33%</td><td class='num'>33%</td><td class='num'>8%</td><td class='num'>100%</td><td class='num'>100%</td><td class='num'>100%</td></tr>
+<tr><td>T4</td><td>地方自治法第二百五十二条の十九が改正された場合、直接参照している条文と、さらにそれらを参照している条文（2段階）まで含めて影響を受ける条文を挙げてください。</td><td class='num'>201</td><td class='num'>2%</td><td class='num'>14%</td><td class='num'>14%</td><td class='num'>100%</td><td class='num'>100%</td><td class='num'>94%</td></tr>
+<tr><td>T5</td><td>「本人」という用語の定義が、個人情報保護法とマイナンバー法（番号法）でどう異なるか、それぞれの定義条文を示してください。</td><td class='num'>2</td><td class='num'>100%</td><td class='num'>50%</td><td class='num'>50%</td><td class='num'>100%</td><td class='num'>100%</td><td class='num'>100%</td></tr>
+<tr><td>T6</td><td>大規模災害時の、避難指示 → 指定避難所 → 災害救助（避難所・仮設住宅） → 罹災証明書 → 被災者生活再建支援金 の根拠条文を順に示してください。</td><td class='num'>5</td><td class='num'>100%</td><td class='num'>60%</td><td class='num'>40%</td><td class='num'>—</td><td class='num'>100%</td><td class='num'>100%</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">正解集合はグラフとは独立に、kb/ の Markdown 全体を正規表現で走査して作りました。そのうえで、正規表現が漏らした真の該当 9 件（読み替え規定内の参照 8 件、括弧内の「。」で文が切れた 1 件）を人手で判定して追加しています。T4 だけは独立した正解がなく、グラフの2段階の被参照を正解としています。エージェントの適合率 94% は、グラフが落とした読み替え経由の参照を含むためで、誤りとは限りません。</p>
+
+<h3>この比較の限界</h3>
+<ul>
+<li>質問は筆者が作った36問＋6問で、規模は小さい。正解条文と言い回しの選び方が結果に影響します。</li>
+<li>エージェントは質問を作った側と同系統のモデル（Claude）で、法知識を使っています。見出しのない条文（戸籍法49条・86条など）は知識で特定したと本人が報告しています。</li>
+<li>全文検索は Neo4j の CJK bigram アナライザです。形態素解析やクエリ拡張を入れれば改善する余地があります。ベクトルモデルは ruri-v3-130m の1種類だけで評価しました。</li>
+<li>RAG系は検索段階だけを評価し、LLMによる回答生成の品質は測っていません。</li>
+</ul>
+
+<details>
+<summary>問題別の順位（36問）を開く</summary>
+<div class="scroll">
+<table>
+<thead><tr><th>ID</th><th>質問</th><th>正解条文</th><th>全文検索</th><th>ベクトルRAG</th><th>ハイブリッド</th><th>ハイブリッド上位3件＋グラフ近傍</th><th>MDのままのエージェント検索</th></tr></thead>
+<tbody>
+<tr><td>L01</td><td>引っ越してきた人の転入届はいつまでに出す必要がありますか</td><td>住民基本台帳法 第二十二条 （転入届）</td><td class="num">2</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L02</td><td>処分に不服があるときの審査請求はいつまでにできますか</td><td>行政不服審査法 第十八条 （審査請求期間）</td><td class="num">7</td><td class="num">2</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L03</td><td>災害の被災者から罹災証明書の交付を求められた場合</td><td>災害対策基本法 第九十条の二 （罹災証明書の交付）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L04</td><td>特定空家等の所有者に除却や修繕を勧告できますか</td><td>空家等対策の推進に関する特別措置法 第二十二条</td><td class="num">4</td><td class="num top">1</td><td class="num">2</td><td class="num">2</td><td class="num top">1</td></tr>
+<tr><td>L05</td><td>生活保護の申請があったときの決定と通知の期限</td><td>生活保護法 第二十四条 （申請による保護の開始及び変更）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L06</td><td>市町村長が住民に避難指示を出す権限</td><td>災害対策基本法 第六十条 （市町村長の避難の指示等）</td><td class="num">4</td><td class="num">2</td><td class="num">3</td><td class="num">3</td><td class="num top">1</td></tr>
+<tr><td>L07</td><td>行政機関が保有個人情報を目的外に利用や提供できる場合</td><td>個人情報の保護に関する法律 第六十九条 （利用及び提供の制限）</td><td class="num">3</td><td class="num top">1</td><td class="num">2</td><td class="num">2</td><td class="num top">1</td></tr>
+<tr><td>L08</td><td>住民が職員の違法な公金支出について監査を求める制度</td><td>地方自治法 第二百四十二条 （住民監査請求）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L09</td><td>不利益処分の前に行う聴聞の通知に記載する事項</td><td>行政手続法 第十五条 （聴聞の通知の方式）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L10</td><td>災害救助法による救助の種類 避難所や応急仮設住宅</td><td>災害救助法 第四条 （救助の種類等）</td><td class="num top">1</td><td class="num">3</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L11</td><td>被災世帯に支給する被災者生活再建支援金</td><td>被災者生活再建支援法 第三条 （被災者生活再建支援金の支給）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L12</td><td>要介護認定を受けるための申請手続</td><td>介護保険法 第二十七条 （要介護認定）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L13</td><td>赤ちゃんが生まれたら何日以内に役所へ届ける必要がある？</td><td>戸籍法 第四十九条</td><td class="num miss">圏外</td><td class="num top">1</td><td class="num miss">圏外</td><td class="num miss">圏外</td><td class="num top">1</td></tr>
+<tr><td>L14</td><td>家族が亡くなったときの届出の期限</td><td>戸籍法 第八十六条</td><td class="num miss">圏外</td><td class="num top">1</td><td class="num">6</td><td class="num">10</td><td class="num top">1</td></tr>
+<tr><td>L15</td><td>監査結果に納得できない住民が裁判所に訴える仕組み</td><td>地方自治法 第二百四十二条の二 （住民訴訟）</td><td class="num">5</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L16</td><td>自治体職員が仕事で知った秘密を退職後に話してもよいか</td><td>地方公務員法 第三十四条 （秘密を守る義務）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L17</td><td>市役所の職員は政党の役員になったり選挙運動をしてよいか</td><td>地方公務員法 第三十六条 （政治的行為の制限）</td><td class="num miss">圏外</td><td class="num top">1</td><td class="num">7</td><td class="num miss">圏外</td><td class="num top">1</td></tr>
+<tr><td>L18</td><td>自分の個人情報の開示を役所に求めたら何日で決まる？</td><td>個人情報の保護に関する法律 第八十三条 （開示決定等の期限）</td><td class="num miss">圏外</td><td class="num">2</td><td class="num miss">圏外</td><td class="num">10</td><td class="num top">1</td></tr>
+<tr><td>L19</td><td>政令指定都市が都道府県に代わって処理できる事務</td><td>地方自治法 第二百五十二条の十九 （指定都市の権能）</td><td class="num">2</td><td class="num">3</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L20</td><td>議会を開く暇がないとき市長が議会の代わりに決めてしまう専決処分</td><td>地方自治法 第百七十九条</td><td class="num">6</td><td class="num top">1</td><td class="num">3</td><td class="num">3</td><td class="num top">1</td></tr>
+<tr><td>L21</td><td>議会の議決に市長が異議があるとき、もう一度審議させることはできるか</td><td>地方自治法 第百七十六条</td><td class="num">6</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L22</td><td>災害時に自力で避難できない高齢者や障害者の名簿を作る義務</td><td>災害対策基本法 第四十九条の十 （避難行動要支援者名簿の作成）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L23</td><td>児童相談所が虐待のおそれのある子どもを一時保護できる場合</td><td>児童福祉法 第三十三条</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L24</td><td>共働きで子どもを保育所に入れてもらうのは市町村の責任か</td><td>児童福祉法 第二十四条</td><td class="num miss">圏外</td><td class="num">2</td><td class="num">5</td><td class="num miss">圏外</td><td class="num top">1</td></tr>
+<tr><td>L25</td><td>国民健康保険に加入するのは誰か</td><td>国民健康保険法 第五条 （被保険者）</td><td class="num miss">圏外</td><td class="num top">1</td><td class="num">6</td><td class="num miss">圏外</td><td class="num top">1</td></tr>
+<tr><td>L26</td><td>宅地造成など開発行為をするときに必要な許可</td><td>都市計画法 第二十九条 （開発行為の許可）</td><td class="num">2</td><td class="num">2</td><td class="num">2</td><td class="num">2</td><td class="num top">1</td></tr>
+<tr><td>L27</td><td>家を建てる前に受ける建築確認の申請</td><td>建築基準法 第六条 （建築物の建築等に関する申請及び確認）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L28</td><td>市町村が定めるごみ処理の計画</td><td>廃棄物の処理及び清掃に関する法律 第六条 （一般廃棄物処理計画）</td><td class="num">10</td><td class="num top">1</td><td class="num">2</td><td class="num">2</td><td class="num top">1</td></tr>
+<tr><td>L29</td><td>選挙運動はいつからいつまでできるか</td><td>公職選挙法 第百二十九条 （選挙運動の期間）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L30</td><td>マイナンバーを使ってよい事務の範囲</td><td>行政手続における特定の個人を識別するための番号の利用等に関する法律 第九条 （利用範囲）</td><td class="num miss">圏外</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L31</td><td>住民票の写しを本人が請求するとき</td><td>住民基本台帳法 第十二条 （本人等の請求による住民票の写し等の交付）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L32</td><td>許認可の申請に対して処理にかかる標準的な期間を定める義務</td><td>行政手続法 第六条 （標準処理期間）</td><td class="num">2</td><td class="num top">1</td><td class="num">2</td><td class="num">2</td><td class="num top">1</td></tr>
+<tr><td>L33</td><td>市長は毎年度の予算をいつまでに作って議会に出すか</td><td>地方自治法 第二百十一条 （予算の調製及び議決）</td><td class="num">3</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L34</td><td>介護保険料を年金から天引きする仕組み</td><td>介護保険法 第百三十一条 （保険料の徴収の方法）</td><td class="num">2</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num">2</td></tr>
+<tr><td>L35</td><td>災害時の避難所をあらかじめ指定しておくこと</td><td>災害対策基本法 第四十九条の七 （指定避難所の指定）</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td><td class="num top">1</td></tr>
+<tr><td>L36</td><td>公務員の違法な職務行為で損害を受けたときの賠償責任</td><td>国家賠償法 第一条</td><td class="num">4</td><td class="num top">1</td><td class="num">2</td><td class="num">2</td><td class="num top">1</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">数字は正解条文の順位。「圏外」は上位10件に入らなかったもの。</p>
+</details>
+</div>
+</section>
+
+<section class="band mist" id="usecases">
+<div class="wrap">
+<h2>自治体ユースケース：グラフが日常業務に返す9つの答え</h2>
+<p>いずれも Neo4j の1クエリで、数ミリ秒で返ります。抽出はルールベースで、精度の注意点は最後の節にまとめました。</p>
+<div class="ucs">
+<div class="uc" id="uc1"><h3>UC1 条例委任事項の棚卸し（例規担当）</h3><p>条例に定めを委ねている条文は計 462 件。改正施行日と組み合わせると、例規改正のチェックリストになります。</p><div class="br"><span class="bl">地方税法</span><span class="bt"><i class="b1" style="width:100.0%"></i></span><span class="bv">164</span></div>
+<div class="br"><span class="bl">介護保険法</span><span class="bt"><i class="b1" style="width:32.9%"></i></span><span class="bv">54</span></div>
+<div class="br"><span class="bl">地方自治法</span><span class="bt"><i class="b1" style="width:32.9%"></i></span><span class="bv">54</span></div>
+<div class="br"><span class="bl">建築基準法</span><span class="bt"><i class="b1" style="width:17.7%"></i></span><span class="bv">29</span></div>
+<div class="br"><span class="bl">地方公務員法</span><span class="bt"><i class="b1" style="width:15.2%"></i></span><span class="bv">25</span></div>
+<div class="br"><span class="bl">児童福祉法</span><span class="bt"><i class="b1" style="width:8.5%"></i></span><span class="bv">14</span></div>
+<div class="br"><span class="bl">障害者の日常生活及び社会生活を総合的に支援するための法律</span><span class="bt"><i class="b1" style="width:7.9%"></i></span><span class="bv">13</span></div>
+<div class="br"><span class="bl">住民基本台帳法</span><span class="bt"><i class="b1" style="width:6.7%"></i></span><span class="bv">11</span></div></div>
+<div class="uc" id="uc2"><h3>UC2 法改正の影響範囲（政策法務）</h3><p>指定都市の権能（地方自治法252条の19）を2段階さかのぼると、23 法令・201 条に影響します。</p><div class="scroll"><table><thead><tr><th>法令</th><th class="num">直接</th><th class="num">2段目</th><th class="num">計</th></tr></thead><tbody><tr><td class="">地方自治法施行令</td><td class="num">22</td><td class="num">42</td><td class="num">64</td></tr>
+<tr><td class="">地方自治法</td><td class="num">12</td><td class="num">24</td><td class="num">36</td></tr>
+<tr><td class="">地方税法</td><td class="num">6</td><td class="num">22</td><td class="num">28</td></tr>
+<tr><td class="">都市計画法</td><td class="num">2</td><td class="num">12</td><td class="num">14</td></tr>
+<tr><td class="">市町村の合併の特例に関する法律</td><td class="num">1</td><td class="num">7</td><td class="num">8</td></tr>
+<tr><td class="">災害救助法</td><td class="num">1</td><td class="num">6</td><td class="num">7</td></tr>
+<tr><td class="">地方公務員法</td><td class="num">2</td><td class="num">5</td><td class="num">7</td></tr>
+<tr><td class="">空家等対策の推進に関する特別措置法</td><td class="num">1</td><td class="num">5</td><td class="num">6</td></tr></tbody></table></div></div>
+<div class="uc" id="uc3"><h3>UC3 市町村の義務・権限マップ（業務棚卸し）</h3><p>「市町村長は、…しなければならない」などの文を分野別に集計しました。</p><div class="scroll"><table><thead><tr><th>分野</th><th class="num">義務</th><th class="num">努力義務</th><th class="num">権限</th><th class="num">計</th></tr></thead><tbody><tr><td class="">福祉・医療・子育て</td><td class="num">124</td><td class="num">37</td><td class="num">260</td><td class="num">549</td></tr>
+<tr><td class="">財政・税</td><td class="num">109</td><td class="num">1</td><td class="num">98</td><td class="num">304</td></tr>
+<tr><td class="">自治制度・組織</td><td class="num">98</td><td class="num">2</td><td class="num">68</td><td class="num">180</td></tr>
+<tr><td class="">防災・危機管理</td><td class="num">39</td><td class="num">10</td><td class="num">47</td><td class="num">102</td></tr>
+<tr><td class="">まちづくり・環境</td><td class="num">32</td><td class="num">10</td><td class="num">46</td><td class="num">100</td></tr>
+<tr><td class="">デジタル・住民記録</td><td class="num">25</td><td class="num">3</td><td class="num">28</td><td class="num">78</td></tr>
+<tr><td class="">選挙</td><td class="num">37</td><td class="num">0</td><td class="num">9</td><td class="num">52</td></tr></tbody></table></div></div>
+<div class="uc" id="uc4"><h3>UC4 法定期限一覧（窓口）</h3><p>届出・決定の期限を、根拠になる文と一緒に抜き出します。</p><div class="scroll"><table class="stack"><thead><tr><th>法令</th><th>条</th><th>期限</th><th>規定文</th></tr></thead><tbody><tr><td class="">住民基本台帳法</td><td class="">第二十二条 （転入届）</td><td class="">十四日以内</td><td class="">転入（新たに市町村の区域内に住所を定めることをいい、出生による場合を除く。以下この条及び第三十条の四十六において同じ。）をした者は、転入をした日から十四日以内に、次に掲げる事項（いずれの市町村においても住民基本台帳に記録されたことがない者にあつては、第一号から第五号まで及び第七号に掲げる事項）を市町村長に届け出なければならない。</td></tr>
+<tr><td class="">戸籍法</td><td class="">第四十九条</td><td class="">十四日以内</td><td class="">出生の届出は、十四日以内（国外で出生があつたときは、三箇月以内）にこれをしなければならない。</td></tr>
+<tr><td class="">戸籍法</td><td class="">第八十六条</td><td class="">七日以内</td><td class="">死亡の届出は、届出義務者が、死亡の事実を知つた日から七日以内（国外で死亡があつたときは、その事実を知つた日から三箇月以内）に、これをしなければならない。</td></tr>
+<tr><td class="">個人情報の保護に関する法律</td><td class="">第八十三条 （開示決定等の期限）</td><td class="">三十日以内</td><td class="">開示決定等は、開示請求があった日から三十日以内にしなければならない。</td></tr>
+<tr><td class="">個人情報の保護に関する法律</td><td class="">第九十条 （訂正請求権）</td><td class="">九十日以内</td><td class="">（３） 訂正請求は、保有個人情報の開示を受けた日から九十日以内にしなければならない。</td></tr>
+<tr><td class="">国民健康保険法</td><td class="">第九十九条 （審査請求の期間及び方式）</td><td class="">三月以内</td><td class="">審査請求は、処分があつたことを知つた日の翌日から起算して三月以内に、文書又は口頭でしなければならない。</td></tr>
+<tr><td class="">生活保護法</td><td class="">第二十四条 （申請による保護の開始及び変更）</td><td class="">十四日以内</td><td class="">（５） 第三項の通知は、申請のあつた日から十四日以内にしなければならない。</td></tr></tbody></table></div></div>
+<div class="uc" id="uc5"><h3>UC5 用語定義の比較（法務相談）</h3><p>59 語が複数の法令で定義されています。たとえば「本人」の定義は次のように異なります。</p><div class="scroll"><table class="stack"><thead><tr><th>法令</th><th>条</th><th>定義</th></tr></thead><tbody><tr><td class="">行政手続における特定の個人を識別するための番号の利用等に関する法律</td><td class="">第二条 （定義）</td><td class="">個人番号によって識別される特定の個人をいう。</td></tr>
+<tr><td class="">個人情報の保護に関する法律</td><td class="">第二条 （定義）</td><td class="">個人情報によって識別される特定の個人をいう。</td></tr></tbody></table></div></div>
+<div class="uc" id="uc6"><h3>UC6 庁内連携マップ（企画・DX）</h3><p>分野をまたぐ条文引用の数。改正時に協議すべき部署の組み合わせが見えます。</p><div class="scroll"><table><thead><tr><th>引用元</th><th>引用先</th><th class="num">件数</th></tr></thead><tbody><tr><td class="">自治制度・組織</td><td class="">福祉・医療・子育て</td><td class="num">74</td></tr>
+<tr><td class="">自治制度・組織</td><td class="">選挙</td><td class="num">44</td></tr>
+<tr><td class="">財政・税</td><td class="">福祉・医療・子育て</td><td class="num">42</td></tr>
+<tr><td class="">福祉・医療・子育て</td><td class="">自治制度・組織</td><td class="num">42</td></tr>
+<tr><td class="">財政・税</td><td class="">自治制度・組織</td><td class="num">37</td></tr>
+<tr><td class="">自治制度・組織</td><td class="">行政手続・救済・情報</td><td class="num">35</td></tr></tbody></table></div></div>
+<div class="uc" id="uc7"><h3>UC7 災害対応の根拠チェーン（防災）</h3><p>避難指示（災対法60条）から被災者生活再建支援金（支援法3条）までは、<b>条文間の引用でつながる経路がありません</b>。罹災証明書を介した実務上の連携は、法文の引用としては書かれていないということです。一方、災対法49条の11（名簿情報の提供）から社会福祉法109条（社協）のような、他分野との接点は取れました。手続の連鎖を答える T6 は、グラフではなく検索とエージェントが向いています。</p></div>
+<div class="uc" id="uc8"><h3>UC8 重要条文ランキング（研修）</h3><p>参照元の法令数が多い条文は、制度の「要」になっている条文です。</p><div class="scroll"><table><thead><tr><th>法令</th><th>条</th><th class="num">参照元法令</th><th class="num">被参照</th></tr></thead><tbody><tr><td class="">地方自治法</td><td class="">第二百五十二条の十九 （指定都市の権能）</td><td class="num">21</td><td class="num">60</td></tr>
+<tr><td class="">地方自治法</td><td class="">第二条</td><td class="num">20</td><td class="num">43</td></tr>
+<tr><td class="">障害者の日常生活及び社会生活を総合的に支援するための法律</td><td class="">第五条</td><td class="num">8</td><td class="num">17</td></tr>
+<tr><td class="">行政不服審査法</td><td class="">第二十四条 （審理手続を経ないでする却下裁決）</td><td class="num">8</td><td class="num">10</td></tr>
+<tr><td class="">行政手続法</td><td class="">第十五条 （聴聞の通知の方式）</td><td class="num">7</td><td class="num">25</td></tr>
+<tr><td class="">行政手続における特定の個人を識別するための番号の利用等に関する法律</td><td class="">第二条 （定義）</td><td class="num">7</td><td class="num">14</td></tr></tbody></table></div></div>
+<div class="uc" id="uc9"><h3>UC9 GraphRAG（問い合わせ対応）</h3><p>全文検索の候補をグラフ構造で並べ替える試みは、精度を下げました（ハブになっている条文が上に来てしまう）。グラフの使いどころは、見つかった条文の周辺を生成AIに渡すことです。生活保護法24条なら、参照先（7条 申請保護の原則）・主体（保護の実施機関）・期間（5日・14日・30日）・委任先（省令）を1クエリで集められます。</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="method">
+<div class="wrap">
+<h2>構築方法と限界</h2>
+<div class="two">
+<div>
+<h3>パイプライン</h3>
+<p>e-Gov 法令API v2 で XML を取得し、law2markdown（<code>law2md convert</code>）で条文単位の Markdown に変換しました。そこから独自の抽出をかけて、Neo4j 2026.10.2 に 10,114 ノード・44,070 リレーションシップとしてロードしています。</p>
+<p>law2markdown がそのまま提供するのは、階層、同一法令内の参照、用語定義です。法令をまたぐ引用（解決率 99.2%）、条例・政令・省令への委任、主体×規範様式（義務・権限・努力義務）、期間は、正規表現で追加抽出しました。</p>
+<pre>(:Domain)-[:INCLUDES]->(:Law)-[:HAS_ARTICLE]->(:Article)
+(:Article)-[:REFERS_TO]->(:Article)   同一法令内
+(:Article)-[:CITES]->(:Article)       法令横断
+(:Article)-[:DEFINES]->(:Term)
+(:Article)-[:DELEGATES]->(:DelegationType 条例|規則|政令|省令)
+(:Article)-[:ASSIGNS {modality}]->(:Actor)
+(:Article)-[:HAS_PERIOD]->(:Period {days})</pre>
+</div>
+<div>
+<h3>抽出精度と限界</h3>
+<ul>
+<li>主体×規範様式：無作為に抜いた20件はほぼ全件正しかった。ただし主語が文頭にない規定は拾えておらず、再現率は未測定です。</li>
+<li>条例委任：抜き取った15件のうち、実際に委任しているのは約10件。残りは既にある条例への言及なので、文末の判定と、都道府県条例か市町村条例かの区別が必要です。</li>
+<li>法令をまたぐ参照：法令名のない読み替え規定、「同法」「前条」による参照は未対応です（T1 の取りこぼしの原因）。</li>
+<li>対象は38法令の本則のみ。附則・別表・政省令（地方自治法施行令を除く）は含みません。</li>
+</ul>
+<h3>次の一手</h3>
+<ol>
+<li>自団体の例規集を取り込み、条例と根拠条文を結んで、未整備の条例や根拠を失った条例を検出する。</li>
+<li>改正の新旧対照を取り込み、UC2 を実際の改正条文で動かす。</li>
+<li>評価セットを50問以上に増やし、回答生成まで含めて3層構成を評価する。</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p>法令データ：e-Gov 法令API v2（2026年12月8日時点の現行法令）。日本の法令本文は著作権法13条により著作権の目的となりません。変換：law2markdown（MIT）。グラフDB：Neo4j Community 2026.10.2。埋め込み：cl-nagoya/ruri-v3-130m。</p>
+</div>
+</footer>
+</body>
+</html>

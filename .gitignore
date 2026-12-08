@@ -1,0 +1,12 @@
+.venv/
+.claude/
+vendor/
+tools/
+raw_xml/
+kb/
+graph_data.json
+eval/vec/
+__pycache__/
+*.pyc
+.DS_Store
+.env

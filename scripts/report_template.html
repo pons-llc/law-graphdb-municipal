@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>法令グラフDB 検索方式比較</title>
+<meta name="claude:search" content="日本の法令をMarkdown化してNeo4jのグラフDBにし、自治体業務の質問で全文検索・ベクトルRAG・ハイブリッド・Markdownのままのエージェント検索・グラフ照会を比較した実験レポート。方式と質問タイプの成績を色の濃淡で示す表、条文検索の棒グラフ、9つの自治体向けユースケースの結果表、AWSで運用した場合のトークン量と月額コストの試算（Neo4jとAmazon Neptune）、デジタル庁の自治体版バイバインにグラフDBを組み合わせる場合の示唆を載せている。GraphRAGやリーガルテックの評価レポート、ベンチマーク表に近い。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: an evaluation report read by municipal DX staff, graphics-desk restraint
+   IDEA a benchmark scorecard printed like an engineering datasheet: one matrix that settles the question
+   PICTURE a heatmap of six retrieval methods against eight question types, green depth = score
+   COLOUR white ground, ink #0b0b10, signal green #00a862 band behind the finding, mist #eafaf2 panels; night #07130d
+   TYPE Space Grotesk for figures, Noto Sans JP for text
+   LAYOUT green band with title + four figures across, matrix full width beneath; phone: stacked, matrix scrolls */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#07130d);--ink:light-dark(#0b0b10,#e6f2ea);--mute:light-dark(#4a5550,#9fb5a8);--acc:#00a862;--band:light-dark(#00a862,#0b3b24);--bandink:light-dark(#ffffff,#e6f2ea);--mist:light-dark(#eafaf2,#0d2117);--rule:light-dark(#d5e3da,#1f3a2b);--miss:light-dark(#c0392b,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 "Noto Sans JP","Hiragino Sans",system-ui,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(28px,4vw,56px);padding-left:max(5vw,16px);padding-right:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.top{background:var(--band);color:var(--bandink)}
+.top h1{font:700 clamp(26px,3.6vw,42px)/1.25 "Noto Sans JP",sans-serif;letter-spacing:-.01em;margin:0 0 14px;max-width:30em;text-wrap:balance}
+.lede{max-width:52em;margin:0;font-size:16px;opacity:.95}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:0;margin-top:28px;border-top:1px solid color-mix(in srgb,var(--bandink) 40%,transparent)}
+.kpi{padding:14px 18px 4px 0}
+.kpi b{display:block;font:700 clamp(30px,4vw,44px)/1.05 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi span{font-size:14px;display:block;opacity:.92}
+nav.scroll{display:flex;gap:6px 18px;flex-wrap:wrap;padding:12px max(5vw,16px);border-bottom:1px solid var(--rule);font-size:14px;background:var(--bg)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+nav a{color:var(--ink);text-decoration:none;border-bottom:2px solid transparent;padding:6px 0}
+nav a:hover,nav a:focus-visible{border-color:var(--acc);outline:none}
+h2{font:700 clamp(22px,2.6vw,30px)/1.3 "Noto Sans JP",sans-serif;margin:0 0 10px;text-wrap:balance}
+h3{font:700 18px/1.4 "Noto Sans JP",sans-serif;margin:26px 0 8px}
+p{max-width:46em;margin:0 0 12px}
+.note{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--rule);text-align:left;vertical-align:top}
+thead th{font-weight:500;color:var(--mute);font-size:13px;border-bottom:1.5px solid var(--ink)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.matrix th[scope=row]{font-weight:500;min-width:13em}
+.matrix thead th{text-align:center;vertical-align:bottom}
+.hm{text-align:center;background:color-mix(in oklab,var(--acc) calc(var(--v)*88%),var(--bg));font:500 15px "Space Grotesk",sans-serif;min-width:4.6em}
+.hm.hi{color:#fff}
+.hm.na{background:transparent;color:var(--mute)}
+.grp{border-left:2px solid var(--ink)}
+.legend{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--mute);margin-top:10px;flex-wrap:wrap}
+.legend i{display:inline-block;width:140px;height:10px;background:linear-gradient(90deg,var(--bg),var(--acc));border:1px solid var(--rule)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;margin-top:18px}
+.col{border-top:3px solid var(--ink);padding-top:12px}
+.col.win{border-color:var(--acc)}
+.col h3{margin-top:0}
+.col ul{margin:0;padding-left:1.2em}
+.col li{margin-bottom:6px}
+.rec{background:var(--mist);padding:20px 22px;margin-top:28px;border-left:4px solid var(--acc)}
+.rec ol{margin:6px 0 0;padding-left:1.3em}
+.br{display:grid;grid-template-columns:minmax(9em,15em) minmax(0,1fr) 6.5em;gap:12px;align-items:center;padding:7px 0;border-bottom:1px solid var(--rule);font-size:14px}
+.bt{position:relative;height:18px;background:var(--mist)}
+.bt i{position:absolute;left:0;top:0;bottom:0}
+.b5{background:color-mix(in oklab,var(--acc) 35%,var(--bg))}
+.b1{background:var(--acc)}
+.bv{font:500 15px "Space Grotesk",sans-serif;text-align:right;white-space:nowrap}
+.bv small{color:var(--mute);font-size:13px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:36px}
+.ucs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:22px 36px}
+.uc{border-top:1px solid var(--ink);padding-top:10px}
+.uc h3{margin-top:0}
+.uc .scroll{margin-top:6px}
+td.miss{color:var(--miss)}
+td.top{font-weight:700}
+details{margin-top:18px}
+summary{cursor:pointer;font-weight:500;padding:10px 0;min-height:44px}
+summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.mist{background:var(--mist)}
+pre{background:var(--mist);padding:14px;overflow-x:auto;font-size:13px;line-height:1.5}
+code{overflow-wrap:anywhere;font-size:.92em}
+footer{font-size:13px;color:var(--mute);border-top:1px solid var(--rule)}
+a{color:inherit}
+@media(max-width:860px){.cols,.two,.ucs{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 5px}.br{grid-template-columns:minmax(0,1fr) 5.5em}.br .bt{grid-column:1/-1;grid-row:2}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--rule)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mute);text-align:left}.hm{min-width:3.6em;font-size:14px}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band top" id="summary">
+<div class="wrap">
+<h1>条文を1つ探すならエージェントかベクトル検索。法令をまたぐ列挙と改正影響ではRAGが崩れ、グラフとエージェントだけが答えきる</h1>
+<p class="lede">e-Gov の自治体関連 {{N_LAWS}} 法令（{{N_ARTS}} 条）を law2markdown で条文単位の Markdown にし、Neo4j でグラフ化しました。自治体業務の質問 {{NQ}} 問と法令横断タスク 6 問で、全文検索・ベクトルRAG・ハイブリッド・Markdownのままのエージェント検索・グラフ照会を比べています（2026年12月8日時点の法令）。</p>
+<div class="kpis">
+<div class="kpi"><b>{{A_R1}}</b><span>条文検索の1位正解率（MDエージェント）。ベクトルRAG {{V_R1}}、全文検索 {{B_R1}}</span></div>
+<div class="kpi"><b>{{RAG10}}</b><span>列挙タスク T1〜T3 の再現率（RAG上位10件の最良）。件数を正解数まで増やしても {{RAGK}}</span></div>
+<div class="kpi"><b>{{G_ENUM}} / {{A_ENUM}}</b><span>同じ列挙タスクの再現率（グラフ / エージェント）。グラフは読み替え規定の参照を一部取りこぼした</span></div>
+<div class="kpi"><b>{{GRAPH_MS}} ms</b><span>グラフ照会1回の応答。エージェントは1問あたり約 {{AG_SEC_Q}} 秒・{{AG_TOK_Q}} トークン</span></div>
+</div>
+</div>
+</header>
+
+<nav class="scroll" aria-label="セクション">
+<a href="#summary">要約</a><a href="#matrix">比較マトリクス</a><a href="#verdict">使い分け</a><a href="#experiment">比較実験の詳細</a><a href="#cost">運用コスト</a><a href="#usecases">自治体ユースケース</a><a href="#baibain">バイバインへの示唆</a><a href="#method">構築方法と限界</a>
+</nav>
+
+<section class="band" id="matrix">
+<div class="wrap">
+<h2>方式×質問タイプの成績：1条文の検索は差が小さく、列挙・多段で決定的な差が出る</h2>
+<p>色が濃いほど高得点です。条文検索は正解条文が1位（R@1）または5位以内（R@5）に入った割合、T1〜T6 は正解集合の再現率です（RAG系は上位10件で評価）。グラフ照会は条文検索の方式ではないので、条文検索の欄は空けています。</p>
+<div class="scroll">
+<table class="matrix">
+<thead><tr><th>方式</th><th>条文検索<br>R@1</th><th>条文検索<br>R@5</th><th class="grp">T1<br>被参照の列挙</th><th>T2<br>条例委任の列挙</th><th>T3<br>14日届出の列挙</th><th>T4<br>2段階の影響</th><th>T5<br>定義の比較</th><th>T6<br>手続の連鎖</th></tr></thead>
+<tbody>
+{{MATRIX}}
+</tbody>
+</table>
+</div>
+<div class="legend"><span>0%</span><i></i><span>100%</span><span>　T4 の正解はグラフで定義しているため、グラフの100%は自明です（独立した正解がありません）。</span></div>
+</div>
+</section>
+
+<section class="band mist" id="verdict">
+<div class="wrap">
+<h2>使い分け：探すのは検索とエージェント、数え上げて辿るのはグラフ</h2>
+<div class="cols">
+<div class="col">
+<h3>ベクトルRAG</h3>
+<ul>
+<li>口語の言い換えに強い。「赤ちゃんが生まれたら」から戸籍法49条の「出生の届出」を引ける。R@5 {{V_R5}}。</li>
+<li>全文検索（R@1 {{B_R1}}）は法令用語と言い回しが違うと外れる。ハイブリッド（{{H_R1}}）は全文検索に足を引っ張られ、ベクトル単体より下がった。</li>
+<li>上位k件しか返さないので「全部挙げて」には構造的に答えられない。</li>
+</ul>
+</div>
+<div class="col win">
+<h3>MDのままのエージェント検索</h3>
+<ul>
+<li>最も正確（R@1 {{A_R1}}）。見出しをgrepで一覧化し、LLMの法知識で検索語を選ぶ。</li>
+<li>列挙もgrepで答えきった。読み替え規定に埋もれた参照（法令名のない「第二百五十二条の十九」）まで拾い、グラフの取りこぼしを見つけた。</li>
+<li>代わりに 42 問で {{AG_TOK}} トークン・{{AG_SEC}} 秒かかる。結果は毎回同じとは限らず、見出しのない条文はLLMの知識頼みになる。</li>
+</ul>
+</div>
+<div class="col">
+<h3>グラフDB</h3>
+<ul>
+<li>列挙・2段階の影響・定義比較を {{GRAPH_MS}} ms で、毎回同じ結果で返す。画面や業務システムに組み込める。</li>
+<li>弱点は抽出ルールの漏れがそのまま漏れになること。T1 は読み替え規定の 8 件を落として {{T1G}}。</li>
+<li>単体では条文検索をしない。全文検索の結果をグラフ近傍で並べ替えても改善しなかったが、近傍を足すと T1 の再現率は {{T1HK}} → {{T1GX}} に上がった（件数＝正解数で比較）。</li>
+</ul>
+</div>
+</div>
+<div class="rec">
+<strong>自治体で使うなら、次の3層構成を勧めます。</strong>
+<ol>
+<li><b>住民・職員の問い合わせ</b>：ベクトル検索（＋エージェント）で根拠条文を見つけ、グラフで参照先・定義・期限・委任先を付けて生成AIに渡す。</li>
+<li><b>例規整備・改正影響・期限管理などの定型業務</b>：グラフの定型クエリを画面にする。数ミリ秒で毎回同じ答えが出るので、監査や引継ぎの根拠にできる。</li>
+<li><b>品質管理</b>：エージェントをグラフ抽出の検査役にして漏れを定期的に点検する（今回 9 件の漏れをエージェントで発見し、正解に反映した）。</li>
+</ol>
+</div>
+</div>
+</section>
+
+<section class="band" id="experiment">
+<div class="wrap">
+<h2>比較実験の詳細</h2>
+<div class="two">
+<div>
+<h3>条文検索（{{NQ}}問）：正解条文が1位 / 5位以内に入った割合</h3>
+{{BARS}}
+<p class="note">濃い緑が R@1、薄い緑が R@5。質問は「家族が亡くなったときの届出の期限」のような住民・職員の言い回しで作り、正解条文はDBで本文を確認しました。</p>
+</div>
+<div>
+<h3>実行コスト</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>方式</th><th>事前準備</th><th>1問あたり</th><th>再現性</th></tr></thead>
+<tbody>
+<tr><td>全文検索</td><td>Neo4j 全文検索インデックス（数秒）</td><td class="num">{{LAT_B}} ms</td><td>決定的</td></tr>
+<tr><td>ベクトルRAG</td><td>{{CHUNKS}} チャンクの埋め込み {{EMB_S}} 秒（CPU）</td><td class="num">{{LAT_V}} ms</td><td>決定的</td></tr>
+<tr><td>ハイブリッド</td><td>上記の両方</td><td class="num">{{LAT_H}} ms</td><td>決定的</td></tr>
+<tr><td>グラフDB</td><td>抽出ルール開発＋抽出約10秒＋ロード約3秒</td><td class="num">{{GRAPH_MS}} ms</td><td>決定的</td></tr>
+<tr><td>MDエージェント</td><td>不要（Markdownのまま）</td><td class="num">約 {{AG_SEC_Q}} 秒・{{AG_TOK_Q}} tok</td><td>実行ごとに変動し得る</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">エージェントは Claude のサブエージェント1体で42問を処理しました（ツール呼び出し {{AG_CALLS}} 回、{{AG_TOK}} トークン、{{AG_SEC}} 秒）。1問あたりの値は42で割った概算です。</p>
+</div>
+</div>
+
+<h3>法令横断タスク（6問）</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>ID</th><th>課題</th><th class="num">正解数</th><th class="num">ハイブリッド 上位10</th><th class="num">ハイブリッド 件数＝正解数</th><th class="num">＋グラフ近傍 件数＝正解数</th><th class="num">グラフ</th><th class="num">エージェント 再現率</th><th class="num">エージェント 適合率</th></tr></thead>
+<tbody>
+{{TASKS}}
+</tbody>
+</table>
+</div>
+<p class="note">正解集合はグラフとは独立に、kb/ の Markdown 全体を正規表現で走査して作りました。そのうえで、正規表現が漏らした真の該当 9 件（読み替え規定内の参照 8 件、括弧内の「。」で文が切れた 1 件）を人手で判定して追加しています。T4 だけは独立した正解がなく、グラフの2段階の被参照を正解としています。エージェントの適合率 94% は、グラフが落とした読み替え経由の参照を含むためで、誤りとは限りません。</p>
+
+<h3>この比較の限界</h3>
+<ul>
+<li>質問は筆者が作った36問＋6問で、規模は小さい。正解条文と言い回しの選び方が結果に影響します。</li>
+<li>エージェントは質問を作った側と同系統のモデル（Claude）で、法知識を使っています。見出しのない条文（戸籍法49条・86条など）は知識で特定したと本人が報告しています。</li>
+<li>全文検索は Neo4j の CJK bigram アナライザです。形態素解析やクエリ拡張を入れれば改善する余地があります。ベクトルモデルは ruri-v3-130m の1種類だけで評価しました。</li>
+<li>RAG系は検索段階だけを評価し、LLMによる回答生成の品質は測っていません。</li>
+</ul>
+
+<details>
+<summary>問題別の順位（36問）を開く</summary>
+<div class="scroll">
+<table>
+<thead><tr><th>ID</th><th>質問</th><th>正解条文</th>{{DETAIL_HEADS}}</tr></thead>
+<tbody>
+{{DETAIL}}
+</tbody>
+</table>
+</div>
+<p class="note">数字は正解条文の順位。「圏外」は上位10件に入らなかったもの。</p>
+</details>
+</div>
+</section>
+
+<section class="band" id="cost">
+<div class="wrap">
+<h2>運用コスト：件数が増えると差を生むのはLLM費。グラフの定型照会は件数によらず月$34で済む</h2>
+<p>AWS 東京リージョンで動かす想定の試算です。LLM は Amazon Bedrock の東京リージョン内推論（一次APIの単価×1.1）で計算しました。固定費はどの構成でも月 $20〜$70 程度ですが、エージェントは往復のたびに文脈をすべて読み直すため、1件あたりの LLM 費が RAG の約 5 倍（列挙では約 14 倍）になります。</p>
+<div class="two">
+<div>
+<h3>月30,000件・Sonnet 5.5 の月額（濃い緑が固定費）</h3>
+<div class="br"><span class="bl">グラフの定型照会のみ</span><span class="bt"><i class="b5" style="width:1.8%"></i><i class="b1" style="width:1.7%"></i></span><span class="bv">$34</span></div>
+<div class="br"><span class="bl">ベクトルRAG</span><span class="bt"><i class="b5" style="width:20.4%"></i><i class="b1" style="width:1.9%"></i></span><span class="bv">$389</span></div>
+<div class="br"><span class="bl">3層構成</span><span class="bt"><i class="b5" style="width:26.9%"></i><i class="b1" style="width:3.6%"></i></span><span class="bv">$513</span></div>
+<div class="br"><span class="bl">MDエージェント</span><span class="bt"><i class="b5" style="width:100.0%"></i><i class="b1" style="width:0.9%"></i></span><span class="bv">$1,906</span></div>
+<p class="note">薄い緑の部分が LLM 費です。グラフの定型照会は LLM を使わないので固定費だけになります。</p>
+</div>
+<div>
+<h3>月額の合計（固定費＋LLM費）</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>構成</th><th class="num">固定費</th><th class="num">月3千件 Haiku</th><th class="num">月3千件 Sonnet</th><th class="num">月3万件 Haiku</th><th class="num">月3万件 Sonnet</th><th class="num">月3万件 Opus</th></tr></thead>
+<tbody>
+<tr><td>グラフの定型照会のみ</td><td class='num'>$33</td><td class='num'>$34</td><td class='num'>$34</td><td class='num'>$34</td><td class='num'>$34</td><td class='num'>$34</td></tr>
+<tr><td>ベクトルRAG</td><td class='num'>$36</td><td class='num'>$38</td><td class='num'>$72</td><td class='num'>$54</td><td class='num'>$389</td><td class='num'>$742</td></tr>
+<tr><td>3層構成</td><td class='num'>$69</td><td class='num'>$72</td><td class='num'>$114</td><td class='num'>$92</td><td class='num'>$513</td><td class='num'>$956</td></tr>
+<tr><td>MDエージェント</td><td class='num'>$18</td><td class='num'>$28</td><td class='num'>$207</td><td class='num'>$115</td><td class='num'>$1,906</td><td class='num'>$3,794</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+<h3>問い合わせ1件あたりのトークン数と LLM 費</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>方式</th><th class="num">入力トークン</th><th class="num">出力トークン</th><th class="num">Haiku 5.5</th><th class="num">Sonnet 5.5</th><th class="num">Opus 5.5</th></tr></thead>
+<tbody>
+<tr><td>グラフの定型照会（LLMを使わない）</td><td class='num'>0</td><td class='num'>0</td><td class='num'>$0</td><td class='num'>$0</td><td class='num'>$0</td></tr>
+<tr><td>ベクトルRAG（上位5チャンクで回答生成）</td><td class='num'>2,351</td><td class='num'>600</td><td class='num'>$0.001</td><td class='num'>$0.012</td><td class='num'>$0.024</td></tr>
+<tr><td>3層構成（上位3条＋グラフの周辺情報）</td><td class='num'>3,714</td><td class='num'>600</td><td class='num'>$0.001</td><td class='num'>$0.015</td><td class='num'>$0.030</td></tr>
+<tr><td>エージェント・条文検索（1問3往復）</td><td class='num'>25,110</td><td class='num'>2,652</td><td class='num'>$0.003</td><td class='num'>$0.063</td><td class='num'>$0.126</td></tr>
+<tr><td>エージェント・列挙や影響分析（1問8往復）</td><td class='num'>134,364</td><td class='num'>7,073</td><td class='num'>$0.009</td><td class='num'>$0.168</td><td class='num'>$0.336</td></tr>
+<tr><td>参考：汎用エージェント（基本文脈28k）で条文検索</td><td class='num'>95,292</td><td class='num'>2,652</td><td class='num'>$0.007</td><td class='num'>$0.132</td><td class='num'>$0.265</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">RAG と 3層構成の入力量は、36問の実際の検索結果の文字数から計りました（システムプロンプト800トークン、回答600トークンを加算）。エージェントの値は、今回の実行ログ（Opus 5.5、API呼び出し17回、キャッシュ読取 827,142・書込 82,316・出力 15,030 トークン）から、1往復ごとに文脈が約 3,370 トークン伸びるという実測値を、1問1セッションに当てはめて推定したものです。</p>
+
+<div class="two">
+<div>
+<h3>AWS 東京の固定費（月額）</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>コンポーネント</th><th class="num">月額</th></tr></thead>
+<tbody>
+<tr><td>Neo4j（EC2 t4g.medium 2vCPU/4GB + EBS 20GB）</td><td class='num'>$33</td></tr>
+<tr><td>Neo4j（Fargate 1vCPU/4GB）</td><td class='num'>$42</td></tr>
+<tr><td>埋め込み＋検索API（Fargate 1vCPU/2GB）</td><td class='num'>$36</td></tr>
+<tr><td>エージェント実行環境（Fargate 0.5vCPU/1GB）</td><td class='num'>$18</td></tr>
+<tr><td>週次の法令更新バッチ（Fargate 2vCPU/8GB×30分×月4.3回）</td><td class='num'>$0.2</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">各構成の固定費は、ベクトルRAG＝埋め込み・検索API、MDエージェント＝実行環境、グラフ＝Neo4j（EC2）、3層＝Neo4j＋埋め込み・検索API、に週次バッチを加えたものです。ベクトルは Neo4j のベクトル索引か API コンテナのメモリ上（約27MB）に置く想定です。</p>
+</div>
+<div>
+<h3>試算の前提と注意点</h3>
+<ul>
+<li>正解率を測ったのは Opus 5.5 のエージェントだけです。Haiku・Sonnet の行は「同じ精度が出るなら」という条件付きです。</li>
+<li>日本語は1文字≒1トークンと仮定しました（±30%程度の幅があり得ます）。</li>
+<li>Fargate の東京料金は2024年時点の第三者情報、EC2 も第三者サイトの値です。Bedrock の Opus 5.5 の価格は情報源によって食い違いがありました。本番の見積もりは AWS 料金計算ツールで確認してください。</li>
+<li>ロードバランサー、ログ、通信費、マネージドのベクトルDB（OpenSearch など）は含めていません。</li>
+<li>グローバル推論（東京外での処理を許す場合）なら、LLM 費は約1割下がります。</li>
+</ul>
+</div>
+</div>
+<h3 id="neptune">Amazon Neptune を使う場合：グラフ部分の固定費は月 $104〜。件数が多いと全体の差は小さい</h3>
+<p>グラフ DB を EC2 上の Neo4j からマネージドの Neptune に替えると、グラフ部分の固定費は月 $33 から $104〜$424 に上がります。ただ月3万件では LLM 費のほうが大きいので、構成の順位は変わりません。単価は AWS の公式価格表（Price List API、東京リージョン、オンデマンド）から取りました。</p>
+<div class="two">
+<div>
+<div class="scroll">
+<table>
+<thead><tr><th>グラフ DB</th><th class="num">単価</th><th class="num">月額</th></tr></thead>
+<tbody>
+<tr><td>Neo4j（EC2 t4g.medium、今回の試算）</td><td class='num'>$0.043/h＋EBS</td><td class='num'>$33</td></tr>
+<tr><td>Neptune db.t4g.medium（開発・小規模向け）</td><td class='num'>$0.1424/h</td><td class='num'>$104</td></tr>
+<tr><td>Neptune Serverless（最小 1 NCU）</td><td class='num'>$0.1941/NCU-h</td><td class='num'>$142〜</td></tr>
+<tr><td>Neptune db.r7g.large（本番の標準）</td><td class='num'>$0.333/h</td><td class='num'>$243</td></tr>
+<tr><td>Neptune Analytics 16 m-NCU（ベクトル検索付き）</td><td class='num'>$0.581/h</td><td class='num'>$424</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">ストレージ（$0.12/GB-月）と I/O（100万回あたり $0.24）は、今回の規模（約1万ノード・4.4万関係）では月1ドル未満です。</p>
+</div>
+<div>
+<div class="scroll">
+<table>
+<thead><tr><th>月3万件・Sonnet 5.5</th><th class="num">Neo4j（EC2）</th><th class="num">Neptune t4g.medium</th><th class="num">Neptune r7g.large</th></tr></thead>
+<tbody>
+<tr><td>グラフの定型照会のみ</td><td class='num'>$34</td><td class='num'>$105</td><td class='num'>$244</td></tr>
+<tr><td>3層構成</td><td class='num'>$513</td><td class='num'>$584</td><td class='num'>$723</td></tr>
+</tbody>
+</table>
+</div>
+<h3>移行で書き換えが要るところ</h3>
+<ul>
+<li><strong>全文検索：</strong>Neo4j の CJK 全文索引（db.index.fulltext）は Neptune Database にありません。標準の代わりは OpenSearch との連携ですが、費用が増えるので、BM25 は検索 API コンテナのメモリで回すほうが安く済みます。</li>
+<li><strong>最短経路：</strong>shortestPath は使えない前提で考えるべきです。可変長パスで書き直すか、Neptune Analytics のアルゴリズムを使います。改正影響（2段の参照の遡り）や委任の照会は、可変長パスで書いているのでそのまま動く見込みです。</li>
+<li><strong>投入：</strong>CALL {…} IN TRANSACTIONS は使えないので、S3 に置いた CSV からの一括ロードに替えます。週次の法令更新も同じ方式になります。</li>
+</ul>
+</div>
+</div>
+<p>月 $70〜$200 の差で、バックアップ・パッチ適用・IAM 認証・VPC 内の閉じた構成をマネージドで得られます（Neo4j の Community 版にはクラスタ機能もありません）。費用を最優先する PoC は EC2 の Neo4j で十分ですが、本番は Neptune db.t4g.medium で始め、足りなければ r7g.large に上げるのが現実的です。Neptune Analytics は、今回の規模ならベクトルをコンテナのメモリ（約27MB）に置けば済むので、選ぶ理由は薄いです。</p>
+
+<div class="rec">
+<strong>費用面からも3層構成が妥当です。</strong> 例規・改正影響・期限管理のような定型業務はグラフの画面にして LLM 費をゼロにします。日常の問い合わせは RAG か3層構成（Sonnet で1件約 $0.015）で受けます。エージェントは難しい質問と抽出漏れの点検に絞ります。
+</div>
+</div>
+</section>
+
+<section class="band mist" id="usecases">
+<div class="wrap">
+<h2>自治体ユースケース：グラフが日常業務に返す9つの答え</h2>
+<p>いずれも Neo4j の1クエリで、数ミリ秒で返ります。抽出はルールベースで、精度の注意点は最後の節にまとめました。</p>
+<div class="ucs">
+<div class="uc" id="uc1"><h3>UC1 条例委任事項の棚卸し（例規担当）</h3><p>条例に定めを委ねている条文は計 {{UC1_TOTAL}} 件。改正施行日と組み合わせると、例規改正のチェックリストになります。</p>{{UC1}}</div>
+<div class="uc" id="uc2"><h3>UC2 法改正の影響範囲（政策法務）</h3><p>指定都市の権能（地方自治法252条の19）を2段階さかのぼると、{{UC2_LAWS}} 法令・{{UC2_ARTS}} 条に影響します。</p><div class="scroll"><table><thead><tr><th>法令</th><th class="num">直接</th><th class="num">2段目</th><th class="num">計</th></tr></thead><tbody>{{UC2}}</tbody></table></div></div>
+<div class="uc" id="uc3"><h3>UC3 市町村の義務・権限マップ（業務棚卸し）</h3><p>「市町村長は、…しなければならない」などの文を分野別に集計しました。</p><div class="scroll"><table><thead><tr><th>分野</th><th class="num">義務</th><th class="num">努力義務</th><th class="num">権限</th><th class="num">計</th></tr></thead><tbody>{{UC3}}</tbody></table></div></div>
+<div class="uc" id="uc4"><h3>UC4 法定期限一覧（窓口）</h3><p>届出・決定の期限を、根拠になる文と一緒に抜き出します。</p><div class="scroll"><table class="stack"><thead><tr><th>法令</th><th>条</th><th>期限</th><th>規定文</th></tr></thead><tbody>{{UC4}}</tbody></table></div></div>
+<div class="uc" id="uc5"><h3>UC5 用語定義の比較（法務相談）</h3><p>{{UC5_N}} 語が複数の法令で定義されています。たとえば「本人」の定義は次のように異なります。</p><div class="scroll"><table class="stack"><thead><tr><th>法令</th><th>条</th><th>定義</th></tr></thead><tbody>{{UC5}}</tbody></table></div></div>
+<div class="uc" id="uc6"><h3>UC6 庁内連携マップ（企画・DX）</h3><p>分野をまたぐ条文引用の数。改正時に協議すべき部署の組み合わせが見えます。</p><div class="scroll"><table><thead><tr><th>引用元</th><th>引用先</th><th class="num">件数</th></tr></thead><tbody>{{UC6}}</tbody></table></div></div>
+<div class="uc" id="uc7"><h3>UC7 災害対応の根拠チェーン（防災）</h3><p>避難指示（災対法60条）から被災者生活再建支援金（支援法3条）までは、<b>条文間の引用でつながる経路がありません</b>。罹災証明書を介した実務上の連携は、法文の引用としては書かれていないということです。一方、災対法49条の11（名簿情報の提供）から社会福祉法109条（社協）のような、他分野との接点は取れました。手続の連鎖を答える T6 は、グラフではなく検索とエージェントが向いています。</p></div>
+<div class="uc" id="uc8"><h3>UC8 重要条文ランキング（研修）</h3><p>参照元の法令数が多い条文は、制度の「要」になっている条文です。</p><div class="scroll"><table><thead><tr><th>法令</th><th>条</th><th class="num">参照元法令</th><th class="num">被参照</th></tr></thead><tbody>{{UC8}}</tbody></table></div></div>
+<div class="uc" id="uc9"><h3>UC9 GraphRAG（問い合わせ対応）</h3><p>全文検索の候補をグラフ構造で並べ替える試みは、精度を下げました（ハブになっている条文が上に来てしまう）。グラフの使いどころは、見つかった条文の周辺を生成AIに渡すことです。生活保護法24条なら、参照先（7条 申請保護の原則）・主体（保護の実施機関）・期間（5日・14日・30日）・委任先（省令）を1クエリで集められます。</p></div>
+</div>
+</div>
+</section>
+
+<section class="band" id="baibain">
+<div class="wrap">
+<h2>自治体版バイバインへの示唆：検索で答える仕組みに、改正影響の列挙と文書どうしの紐付けをグラフで足す</h2>
+<p>デジタル庁は、自治体から国への照会を減らすため、生成AI機能「自治体版バイバイン」を実証しています（ガバメントAI「源内」の機能。期間は2026年11月24日〜2027年2月10日、参加は50〜100自治体程度）。自治体職員がふだんの言葉で質問すると、登録された行政資料から回答を作り、根拠になった登録文書も示します。対象の資料は法令・通知・通達、制度解説、過去の照会回答、条例、手引き、事例、FAQ などです。実証の開始時点では基幹業務システム標準化の標準仕様書・ガイドライン・FAQ が中心で、法令や通知は期間中に追加される場合があります。</p>
+<p>公開資料には検索方式の説明がありません。ここでは、デジタル庁が示した利用場面を今回の実験の質問の型に当てはめ、グラフ DB が効きそうな所を整理しました。<strong>1件の根拠を探す質問は、今の検索＋生成AIで足ります。グラフが効くのは「漏れなく挙げる」質問と、文書どうしの関係を辿る質問です。</strong></p>
+
+<h3>デジタル庁が示した利用場面 × 今回の実験</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>利用場面（説明会資料）</th><th>質問の型</th><th>今回の実験で近いもの</th><th>結果</th><th>グラフの役割</th></tr></thead>
+<tbody>
+<tr><td data-l="利用場面">標準仕様書の解釈整理</td><td data-l="質問の型">根拠を1件探す</td><td data-l="近い実験">条文検索（36問）</td><td data-l="結果">ベクトルRAGで5位以内に100%、エージェントは1位に97%</td><td data-l="グラフの役割">小さい。仕様書の版と、関連する FAQ・事務連絡の紐付けに使う</td></tr>
+<tr><td data-l="利用場面">生活保護制度の運用判断</td><td data-l="質問の型">根拠＋周辺の規定</td><td data-l="近い実験">UC9（生活保護法24条）</td><td data-l="結果">参照先・実施機関・期限（5日・14日・30日）・委任先を1クエリで収集</td><td data-l="グラフの役割">生成AIに渡す文脈を構造で補う（3層構成）</td></tr>
+<tr><td data-l="利用場面"><strong>制度改正時の対応検討</strong></td><td data-l="質問の型"><strong>影響範囲を漏れなく挙げる</strong></td><td data-l="近い実験">T4（2段階の影響、201条）、T2（条例委任、54条）</td><td data-l="結果">RAG は上位10件で T4 1%・T2 13%以下。グラフ 100%（T4 の正解はグラフで定義）、エージェント 99〜100%</td><td data-l="グラフの役割"><strong>本命。</strong>改正条文から、影響を受ける条文・条例・通知・過去回答を一覧にする</td></tr>
+<tr><td data-l="利用場面">介護保険制度の照会要否判断</td><td data-l="質問の型">過去の回答があるか</td><td data-l="近い実験">（未検証：照会回答はデータに未収録）</td><td data-l="結果">—</td><td data-l="グラフの役割">照会回答を条文に紐付ければ、「この条文への過去の照会」を漏れなく出せる</td></tr>
+<tr><td data-l="利用場面">他自治体事例の調査</td><td data-l="質問の型">同じ委任条文の条例を比べる</td><td data-l="近い実験">UC1（条例委任事項の棚卸し）</td><td data-l="結果">条例に委ねている条文を一覧化できた</td><td data-l="グラフの役割">各自治体の条例を委任元の条文に紐付けると、自治体間で並べて比べられる</td></tr>
+</tbody>
+</table>
+</div>
+
+<div class="two">
+<div>
+<h3>足すとよい関係（提案）</h3>
+<ul>
+<li><strong>通知・事務連絡 → 条文：</strong>本文中の「○○法第×条」を、今回と同じルールで抽出して結ぶ。</li>
+<li><strong>過去の照会回答・FAQ → 条文／仕様書の項目：</strong>同じ根拠に紐づく照会をまとめ、資料が課題に挙げる「類似する照会・回答の繰り返し」を減らす。</li>
+<li><strong>標準仕様書の版 → 前の版：</strong>FAQ でも要望が出ている過去の版の参照と、版ごとの差分の確認ができる。</li>
+<li><strong>条例 → 委任元の条文：</strong>法改正時の例規チェックと、他自治体との比較に使う。</li>
+<li><strong>条文 → 法令 → 所管省庁：</strong>AI で答えられないときの「制度所管省庁への確認機能」で、回し先の候補を示す。</li>
+</ul>
+</div>
+<div>
+<h3>入れ方と費用</h3>
+<ul>
+<li>検索と生成AIは今のままにし、その前後にグラフを置く。改正影響・条例委任・期限のような定型の一覧は、グラフの画面で LLM を使わずに返す。</li>
+<li>今回の規模（法令38本、約1万ノード）なら、グラフ DB の費用は前節の試算で月 $33（EC2 上の Neo4j）〜 $104（Neptune db.t4g.medium）。全国の問い合わせ件数に比べて増える費用は小さく、費用の大半は LLM です。</li>
+<li>源内がどのクラウドで動いているかは公開資料からは分かりません。AWS で動かすなら、Neptune をマネージドで使えます。</li>
+</ul>
+</div>
+</div>
+<div class="rec">
+<strong>この節の限界：</strong>自治体版バイバインの検索方式や回答精度は公表されておらず、ここでの比較は推測を含みます。今回の実験の対象は法令38本の条文だけで、通知・照会回答・標準仕様書は入っていません。上の「足すとよい関係」は、抽出精度を検証していない提案です。<br>
+<span class="note">出典：デジタル庁「自治体からの照会事務の自動化などの国・地方AI共通サービスに関する実証事業」<a href="https://www.digital.go.jp/policies/genai/0ef07948-2f5d-4b45-8ebe-ea974c20a3ac">募集ページ</a>、説明会資料（2026年10月）、FAQ一覧。</span>
+</div>
+</div>
+</section>
+
+<section class="band mist" id="method">
+<div class="wrap">
+<h2>構築方法と限界</h2>
+<div class="two">
+<div>
+<h3>パイプライン</h3>
+<p>e-Gov 法令API v2 で XML を取得し、law2markdown（<code>law2md convert</code>）で条文単位の Markdown に変換しました。そこから独自の抽出をかけて、Neo4j 2026.10.2 に {{N_NODES}} ノード・{{N_RELS}} リレーションシップとしてロードしています。</p>
+<p>law2markdown がそのまま提供するのは、階層、同一法令内の参照、用語定義です。法令をまたぐ引用（解決率 99.2%）、条例・政令・省令への委任、主体×規範様式（義務・権限・努力義務）、期間は、正規表現で追加抽出しました。</p>
+<pre>(:Domain)-[:INCLUDES]->(:Law)-[:HAS_ARTICLE]->(:Article)
+(:Article)-[:REFERS_TO]->(:Article)   同一法令内
+(:Article)-[:CITES]->(:Article)       法令横断
+(:Article)-[:DEFINES]->(:Term)
+(:Article)-[:DELEGATES]->(:DelegationType 条例|規則|政令|省令)
+(:Article)-[:ASSIGNS {modality}]->(:Actor)
+(:Article)-[:HAS_PERIOD]->(:Period {days})</pre>
+</div>
+<div>
+<h3>抽出精度と限界</h3>
+<ul>
+<li>主体×規範様式：無作為に抜いた20件はほぼ全件正しかった。ただし主語が文頭にない規定は拾えておらず、再現率は未測定です。</li>
+<li>条例委任：抜き取った15件のうち、実際に委任しているのは約10件。残りは既にある条例への言及なので、文末の判定と、都道府県条例か市町村条例かの区別が必要です。</li>
+<li>法令をまたぐ参照：法令名のない読み替え規定、「同法」「前条」による参照は未対応です（T1 の取りこぼしの原因）。</li>
+<li>対象は38法令の本則のみ。附則・別表・政省令（地方自治法施行令を除く）は含みません。</li>
+</ul>
+<h3>次の一手</h3>
+<ol>
+<li>自団体の例規集を取り込み、条例と根拠条文を結んで、未整備の条例や根拠を失った条例を検出する。</li>
+<li>改正の新旧対照を取り込み、UC2 を実際の改正条文で動かす。</li>
+<li>評価セットを50問以上に増やし、回答生成まで含めて3層構成を評価する。</li>
+</ol>
+</div>
+</div>
+</div>
+</section>
+
+<footer class="band">
+<div class="wrap">
+<p>法令データ：e-Gov 法令API v2（2026年12月8日時点の現行法令）。日本の法令本文は著作権法13条により著作権の目的となりません。変換：law2markdown（MIT）。グラフDB：Neo4j Community 2026.10.2。埋め込み：cl-nagoya/ruri-v3-130m。</p>
+</div>
+</footer>
+</body>
+</html>

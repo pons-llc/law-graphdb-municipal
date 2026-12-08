@@ -1,0 +1,116 @@
+<section class="band" id="cost">
+<div class="wrap">
+<h2>運用コスト：件数が増えると差を生むのはLLM費。グラフの定型照会は件数によらず月$34で済む</h2>
+<p>AWS 東京リージョンで動かす想定の試算です。LLM は Amazon Bedrock の東京リージョン内推論（一次APIの単価×1.1）で計算しました。固定費はどの構成でも月 $20〜$70 程度ですが、エージェントは往復のたびに文脈をすべて読み直すため、1件あたりの LLM 費が RAG の約 5 倍（列挙では約 14 倍）になります。</p>
+<div class="two">
+<div>
+<h3>月30,000件・Sonnet 5.5 の月額（濃い緑が固定費）</h3>
+<div class="br"><span class="bl">グラフの定型照会のみ</span><span class="bt"><i class="b5" style="width:1.8%"></i><i class="b1" style="width:1.7%"></i></span><span class="bv">$34</span></div>
+<div class="br"><span class="bl">ベクトルRAG</span><span class="bt"><i class="b5" style="width:20.4%"></i><i class="b1" style="width:1.9%"></i></span><span class="bv">$389</span></div>
+<div class="br"><span class="bl">3層構成</span><span class="bt"><i class="b5" style="width:26.9%"></i><i class="b1" style="width:3.6%"></i></span><span class="bv">$513</span></div>
+<div class="br"><span class="bl">MDエージェント</span><span class="bt"><i class="b5" style="width:100.0%"></i><i class="b1" style="width:0.9%"></i></span><span class="bv">$1,906</span></div>
+<p class="note">薄い緑の部分が LLM 費です。グラフの定型照会は LLM を使わないので固定費だけになります。</p>
+</div>
+<div>
+<h3>月額の合計（固定費＋LLM費）</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>構成</th><th class="num">固定費</th><th class="num">月3千件 Haiku</th><th class="num">月3千件 Sonnet</th><th class="num">月3万件 Haiku</th><th class="num">月3万件 Sonnet</th><th class="num">月3万件 Opus</th></tr></thead>
+<tbody>
+<tr><td>グラフの定型照会のみ</td><td class='num'>$33</td><td class='num'>$34</td><td class='num'>$34</td><td class='num'>$34</td><td class='num'>$34</td><td class='num'>$34</td></tr>
+<tr><td>ベクトルRAG</td><td class='num'>$36</td><td class='num'>$38</td><td class='num'>$72</td><td class='num'>$54</td><td class='num'>$389</td><td class='num'>$742</td></tr>
+<tr><td>3層構成</td><td class='num'>$69</td><td class='num'>$72</td><td class='num'>$114</td><td class='num'>$92</td><td class='num'>$513</td><td class='num'>$956</td></tr>
+<tr><td>MDエージェント</td><td class='num'>$18</td><td class='num'>$28</td><td class='num'>$207</td><td class='num'>$115</td><td class='num'>$1,906</td><td class='num'>$3,794</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+
+<h3>問い合わせ1件あたりのトークン数と LLM 費</h3>
+<div class="scroll">
+<table class="stack">
+<thead><tr><th>方式</th><th class="num">入力トークン</th><th class="num">出力トークン</th><th class="num">Haiku 5.5</th><th class="num">Sonnet 5.5</th><th class="num">Opus 5.5</th></tr></thead>
+<tbody>
+<tr><td>グラフの定型照会（LLMを使わない）</td><td class='num'>0</td><td class='num'>0</td><td class='num'>$0</td><td class='num'>$0</td><td class='num'>$0</td></tr>
+<tr><td>ベクトルRAG（上位5チャンクで回答生成）</td><td class='num'>2,351</td><td class='num'>600</td><td class='num'>$0.001</td><td class='num'>$0.012</td><td class='num'>$0.024</td></tr>
+<tr><td>3層構成（上位3条＋グラフの周辺情報）</td><td class='num'>3,714</td><td class='num'>600</td><td class='num'>$0.001</td><td class='num'>$0.015</td><td class='num'>$0.030</td></tr>
+<tr><td>エージェント・条文検索（1問3往復）</td><td class='num'>25,110</td><td class='num'>2,652</td><td class='num'>$0.003</td><td class='num'>$0.063</td><td class='num'>$0.126</td></tr>
+<tr><td>エージェント・列挙や影響分析（1問8往復）</td><td class='num'>134,364</td><td class='num'>7,073</td><td class='num'>$0.009</td><td class='num'>$0.168</td><td class='num'>$0.336</td></tr>
+<tr><td>参考：汎用エージェント（基本文脈28k）で条文検索</td><td class='num'>95,292</td><td class='num'>2,652</td><td class='num'>$0.007</td><td class='num'>$0.132</td><td class='num'>$0.265</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">RAG と 3層構成の入力量は、36問の実際の検索結果の文字数から計りました（システムプロンプト800トークン、回答600トークンを加算）。エージェントの値は、今回の実行ログ（Opus 5.5、API呼び出し17回、キャッシュ読取 827,142・書込 82,316・出力 15,030 トークン）から、1往復ごとに文脈が約 3,370 トークン伸びるという実測値を、1問1セッションに当てはめて推定したものです。</p>
+
+<div class="two">
+<div>
+<h3>AWS 東京の固定費（月額）</h3>
+<div class="scroll">
+<table>
+<thead><tr><th>コンポーネント</th><th class="num">月額</th></tr></thead>
+<tbody>
+<tr><td>Neo4j（EC2 t4g.medium 2vCPU/4GB + EBS 20GB）</td><td class='num'>$33</td></tr>
+<tr><td>Neo4j（Fargate 1vCPU/4GB）</td><td class='num'>$42</td></tr>
+<tr><td>埋め込み＋検索API（Fargate 1vCPU/2GB）</td><td class='num'>$36</td></tr>
+<tr><td>エージェント実行環境（Fargate 0.5vCPU/1GB）</td><td class='num'>$18</td></tr>
+<tr><td>週次の法令更新バッチ（Fargate 2vCPU/8GB×30分×月4.3回）</td><td class='num'>$0.2</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">各構成の固定費は、ベクトルRAG＝埋め込み・検索API、MDエージェント＝実行環境、グラフ＝Neo4j（EC2）、3層＝Neo4j＋埋め込み・検索API、に週次バッチを加えたものです。ベクトルは Neo4j のベクトル索引か API コンテナのメモリ上（約27MB）に置く想定です。</p>
+</div>
+<div>
+<h3>試算の前提と注意点</h3>
+<ul>
+<li>正解率を測ったのは Opus 5.5 のエージェントだけです。Haiku・Sonnet の行は「同じ精度が出るなら」という条件付きです。</li>
+<li>日本語は1文字≒1トークンと仮定しました（±30%程度の幅があり得ます）。</li>
+<li>Fargate の東京料金は2024年時点の第三者情報、EC2 も第三者サイトの値です。Bedrock の Opus 5.5 の価格は情報源によって食い違いがありました。本番の見積もりは AWS 料金計算ツールで確認してください。</li>
+<li>ロードバランサー、ログ、通信費、マネージドのベクトルDB（OpenSearch など）は含めていません。</li>
+<li>グローバル推論（東京外での処理を許す場合）なら、LLM 費は約1割下がります。</li>
+</ul>
+</div>
+</div>
+<h3 id="neptune">Amazon Neptune を使う場合：グラフ部分の固定費は月 $104〜。件数が多いと全体の差は小さい</h3>
+<p>グラフ DB を EC2 上の Neo4j からマネージドの Neptune に替えると、グラフ部分の固定費は月 $33 から $104〜$424 に上がります。ただ月3万件では LLM 費のほうが大きいので、構成の順位は変わりません。単価は AWS の公式価格表（Price List API、東京リージョン、オンデマンド）から取りました。</p>
+<div class="two">
+<div>
+<div class="scroll">
+<table>
+<thead><tr><th>グラフ DB</th><th class="num">単価</th><th class="num">月額</th></tr></thead>
+<tbody>
+<tr><td>Neo4j（EC2 t4g.medium、今回の試算）</td><td class='num'>$0.043/h＋EBS</td><td class='num'>$33</td></tr>
+<tr><td>Neptune db.t4g.medium（開発・小規模向け）</td><td class='num'>$0.1424/h</td><td class='num'>$104</td></tr>
+<tr><td>Neptune Serverless（最小 1 NCU）</td><td class='num'>$0.1941/NCU-h</td><td class='num'>$142〜</td></tr>
+<tr><td>Neptune db.r7g.large（本番の標準）</td><td class='num'>$0.333/h</td><td class='num'>$243</td></tr>
+<tr><td>Neptune Analytics 16 m-NCU（ベクトル検索付き）</td><td class='num'>$0.581/h</td><td class='num'>$424</td></tr>
+</tbody>
+</table>
+</div>
+<p class="note">ストレージ（$0.12/GB-月）と I/O（100万回あたり $0.24）は、今回の規模（約1万ノード・4.4万関係）では月1ドル未満です。</p>
+</div>
+<div>
+<div class="scroll">
+<table>
+<thead><tr><th>月3万件・Sonnet 5.5</th><th class="num">Neo4j（EC2）</th><th class="num">Neptune t4g.medium</th><th class="num">Neptune r7g.large</th></tr></thead>
+<tbody>
+<tr><td>グラフの定型照会のみ</td><td class='num'>$34</td><td class='num'>$105</td><td class='num'>$244</td></tr>
+<tr><td>3層構成</td><td class='num'>$513</td><td class='num'>$584</td><td class='num'>$723</td></tr>
+</tbody>
+</table>
+</div>
+<h3>移行で書き換えが要るところ</h3>
+<ul>
+<li><strong>全文検索：</strong>Neo4j の CJK 全文索引（db.index.fulltext）は Neptune Database にありません。標準の代わりは OpenSearch との連携ですが、費用が増えるので、BM25 は検索 API コンテナのメモリで回すほうが安く済みます。</li>
+<li><strong>最短経路：</strong>shortestPath は使えない前提で考えるべきです。可変長パスで書き直すか、Neptune Analytics のアルゴリズムを使います。改正影響（2段の参照の遡り）や委任の照会は、可変長パスで書いているのでそのまま動く見込みです。</li>
+<li><strong>投入：</strong>CALL {…} IN TRANSACTIONS は使えないので、S3 に置いた CSV からの一括ロードに替えます。週次の法令更新も同じ方式になります。</li>
+</ul>
+</div>
+</div>
+<p>月 $70〜$200 の差で、バックアップ・パッチ適用・IAM 認証・VPC 内の閉じた構成をマネージドで得られます（Neo4j の Community 版にはクラスタ機能もありません）。費用を最優先する PoC は EC2 の Neo4j で十分ですが、本番は Neptune db.t4g.medium で始め、足りなければ r7g.large に上げるのが現実的です。Neptune Analytics は、今回の規模ならベクトルをコンテナのメモリ（約27MB）に置けば済むので、選ぶ理由は薄いです。</p>
+
+<div class="rec">
+<strong>費用面からも3層構成が妥当です。</strong> 例規・改正影響・期限管理のような定型業務はグラフの画面にして LLM 費をゼロにします。日常の問い合わせは RAG か3層構成（Sonnet で1件約 $0.015）で受けます。エージェントは難しい質問と抽出漏れの点検に絞ります。
+</div>
+</div>
+</section>
