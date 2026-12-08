@@ -11,21 +11,28 @@ law2markdown が付与するもの（そのまま利用）:
   - 主体×規範様式: 「市町村長は、…しなければならない」→ (市町村長)-[義務]
   - 期間・期限: 「三十日以内」等
 
-usage: python scripts/extract.py  -> graph_data.json
+usage: python scripts/extract.py              -> graph_data.json（38 法令）
+       python scripts/extract.py --with-std   -> graph_data_std.json（kb/ + kb_std/ の 80 法令。標準化調査用）
 """
 
 from __future__ import annotations
 
 import json
 import re
+import sys
 from collections import Counter
 from pathlib import Path
 
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
-KB = ROOT / "kb"
+WITH_STD = "--with-std" in sys.argv
+KBS = [ROOT / "kb"] + ([ROOT / "kb_std"] if WITH_STD else [])
 CATALOG = json.loads((ROOT / "catalog.json").read_text())
+if WITH_STD:
+    _seen = {c["law_id"] for c in CATALOG}
+    CATALOG += [c for c in json.loads((ROOT / "catalog_std.json").read_text()) if c["law_id"] not in _seen]
+OUT = ROOT / ("graph_data_std.json" if WITH_STD else "graph_data.json")
 
 # ---------------------------------------------------------------- 漢数字
 KD = {"〇": 0, "一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
@@ -176,7 +183,8 @@ def main() -> None:
     intra, cross, ext_cites, defines, delegations, duties, periods = [], [], [], [], [], [], []
     ext_laws: dict[str, dict] = {}
 
-    for law_dir in sorted(p for p in KB.iterdir() if (p / "index.md").exists()):
+    law_dirs = sorted(p for kb in KBS for p in kb.iterdir() if (p / "index.md").exists())
+    for law_dir in law_dirs:
         idx_meta, _ = split_md((law_dir / "index.md").read_text())
         law_id = str(idx_meta.get("law_id", ""))
         cat = by_id.get(law_id)
@@ -185,8 +193,9 @@ def main() -> None:
             continue
         laws.append(cat | {"dir": law_dir.name})
         parent_id = None
-        if cat["title"].endswith("施行令"):
-            parent_id = title2id.get(cat["title"].removesuffix("施行令"))
+        for suffix in ("施行令", "施行規則"):  # 施行令・施行規則中の「法第X条」は本法を指す
+            if cat["title"].endswith(suffix):
+                parent_id = title2id.get(cat["title"].removesuffix(suffix))
 
         art_files = sorted((law_dir / "articles").glob("art_*.md"))
         file2key = {}
@@ -318,7 +327,7 @@ def main() -> None:
         "duties": duties,
         "periods": periods,
     }
-    (ROOT / "graph_data.json").write_text(json.dumps(out, ensure_ascii=False))
+    OUT.write_text(json.dumps(out, ensure_ascii=False))
     for k, v in out.items():
         print(f"{k:12s} {len(v)}")
     print("top actors:", Counter(d["actor"] for d in duties).most_common(25))

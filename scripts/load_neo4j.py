@@ -15,6 +15,7 @@
   (:Article)-[:HAS_PERIOD {text,days,kind,sentence}]->(:Period {text})
 
 usage: python scripts/load_neo4j.py   (NEO4J_URI / NEO4J_PASSWORD で接続先変更可)
+       GRAPH_DATA=graph_data_std.json python scripts/load_neo4j.py   標準化調査用の 80 法令
 """
 
 from __future__ import annotations
@@ -45,7 +46,7 @@ def run(driver, cypher, rows=None, **params):
 
 
 def main() -> None:
-    g = json.loads((ROOT / "graph_data.json").read_text())
+    g = json.loads((ROOT / os.environ.get("GRAPH_DATA", "graph_data.json")).read_text())
     t0 = time.time()
     with GraphDatabase.driver(URI, auth=AUTH) as d:
         print("clearing...")
@@ -78,6 +79,9 @@ def main() -> None:
             MERGE (dm)-[:INCLUDES]->(l)""", g["laws"])
         d.execute_query("""MATCH (l:Law) WHERE l.title ENDS WITH '施行令'
             MATCH (p:Law {title: substring(l.title, 0, size(l.title) - 3)})
+            MERGE (l)-[:IMPLEMENTS]->(p)""")
+        d.execute_query("""MATCH (l:Law) WHERE l.title ENDS WITH '施行規則'
+            MATCH (p:Law {title: substring(l.title, 0, size(l.title) - 4)})
             MERGE (l)-[:IMPLEMENTS]->(p)""")
 
         divs = sorted(g["divisions"], key=lambda x: x["depth"])
